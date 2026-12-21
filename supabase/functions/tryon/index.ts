@@ -80,7 +80,7 @@ Deno.serve(async (req) => {
 
   const { size, tall } = bucket(height, weight);
   const version = await hash(front + '|' + design.length + (view === 'back' ? '|' + (design.back_photo || '') : ''));
-  const path = `${design.id}/${version}/${size}-${tall}-${heel}-${sheila ? 'sh' : 'nosh'}-${skin}${view === 'front' ? '' : '-' + view}.jpg`;
+  const path = `${design.id}/${version}/${size}-${tall}-${heel}-${sheila ? 'sh' : 'nosh'}-${skin}${view === 'front' ? '' : '-' + view}-hd.jpg`;
   const pub = sb.storage.from('tryon').getPublicUrl(path).data.publicUrl;
 
   // The default look (M, average height, black heels, sheila) is the design's cover in the gallery.
@@ -121,7 +121,7 @@ Deno.serve(async (req) => {
         product_image: photo,
         prompt,
         aspect_ratio: '2:3',
-        resolution: '1k',
+        resolution: '2k', // sharp when customers zoom in; same price as 1k
         generation_mode: 'balanced',
         output_format: 'jpeg',
         return_base64: true,

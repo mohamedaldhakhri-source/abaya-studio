@@ -39,11 +39,17 @@ Deno.serve(async (req) => {
   const src = String(body.src || d.cover_url || '');
   const prefix = sb.storage.from('tryon').getPublicUrl(`${d.id}/`).data.publicUrl;
   if (!src) return json({ status: 'waiting_cover' });
-  if (!src.startsWith(prefix) || !/\.jpg$/.test(src) || /-(side|back)\.jpg$/.test(src) || src.includes('..'))
+  if (!src.startsWith(prefix) || !/\.jpg$/.test(src) || /-(side|back)(-hd)?\.jpg$/.test(src) || src.includes('..'))
     return json({ error: 'bad_src' }, 400);
 
   const { data: row } = await sb.from('turntables').select('*').eq('src', src).maybeSingle();
   if (row?.url) return json({ status: 'ready', url: row.url });
+
+  // Looks made before the HD photos keep their existing video (no need to pay for it again).
+  if (!row && src.endsWith('-hd.jpg')) {
+    const { data: old } = await sb.from('turntables').select('url').eq('src', src.replace(/-hd\.jpg$/, '.jpg')).maybeSingle();
+    if (old?.url) return json({ status: 'ready', url: old.url });
+  }
 
   if (row) {
     // Claimed but never started (crashed): free it after 2 minutes.
