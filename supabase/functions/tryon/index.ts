@@ -61,7 +61,7 @@ Deno.serve(async (req) => {
   const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
   const { data: design } = await sb
     .from('designs')
-    .select('id, photos, published, length')
+    .select('id, photos, published, length, cover_url')
     .eq('id', String(body.design_id || ''))
     .maybeSingle();
   if (!design || !design.published) return json({ error: 'not_found' }, 404);
@@ -73,8 +73,17 @@ Deno.serve(async (req) => {
   const path = `${design.id}/${version}/${size}-${tall}-${heel}-${sheila ? 'sh' : 'nosh'}.jpg`;
   const pub = sb.storage.from('tryon').getPublicUrl(path).data.publicUrl;
 
+  // The default look (M, average height, black heels, sheila) is the design's cover in the gallery.
+  const isDefault = size === 'm' && tall === 'avg' && heel === 'black7' && sheila;
+  const setCover = async () => {
+    if (isDefault && design.cover_url !== pub) await sb.from('designs').update({ cover_url: pub }).eq('id', design.id);
+  };
+
   const head = await fetch(pub, { method: 'HEAD' });
-  if (head.ok) return json({ url: pub, cached: true });
+  if (head.ok) {
+    await setCover();
+    return json({ url: pub, cached: true });
+  }
 
   const shoes = HEELS[heel];
   const length =
@@ -118,6 +127,7 @@ Deno.serve(async (req) => {
       const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
       const up = await sb.storage.from('tryon').upload(path, bytes, { contentType: 'image/jpeg', upsert: true });
       if (up.error) return json({ error: 'storage', detail: up.error.message }, 500);
+      await setCover();
       return json({ url: pub, cached: false });
     }
   }

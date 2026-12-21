@@ -29,7 +29,9 @@ const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const safeColor = (c, fb = '#111111') => (/^#[0-9a-f]{3,8}$/i.test(c || '') ? c : fb);
 const safeUrl = (u) => (/^(https:|blob:)/.test(u || '') ? u : '');
-const coverOf = (d) => safeUrl((d.photos || [])[0]) || safeUrl(d.image_url);
+// Customers see the AI model photo; the designer's own photos stay in the admin.
+const coverOf = (d) => safeUrl(d.cover_url);
+const adminThumb = (d) => safeUrl(d.cover_url) || safeUrl((d.photos || [])[0]);
 
 function toast(msg) {
   const t = document.createElement('div');
@@ -169,13 +171,9 @@ async function renderTry(id, query) {
           <button class="icon-btn" id="rot" title="دوران">⟳</button>
           <button class="icon-btn" id="share" title="مشاركة">⇪</button>
         </div>
-        ${photos.length ? `<div class="mode-switch"><button class="active" data-mode="photo">الصور الحقيقية</button><button data-mode="ai">✨ على عارضة</button><button data-mode="3d">3D</button></div>` : ''}
-        <div class="ai-view" id="aiView"><img id="aiImg" alt=""><div class="ai-status" id="aiStatus"></div></div>
+        ${photos.length ? `<div class="mode-switch"><button class="active" data-mode="ai">✨ على عارضة</button><button data-mode="3d">3D</button></div>` : ''}
+        <div class="ai-view" id="aiView"><img id="aiImg" alt="" ${coverOf(design) ? `src="${esc(coverOf(design))}"` : ''}><div class="ai-status" id="aiStatus"></div></div>
         <div class="stage3d" id="stage3d"></div>
-        ${photos.length ? `<div class="photo-view" id="photoView">
-          <div class="carousel" id="carousel">${photos.map((u) => `<figure><img src="${esc(u)}" alt=""></figure>`).join('')}</div>
-          ${photos.length > 1 ? `<div class="dots">${photos.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}
-        </div>` : ''}
         <div class="size-pill" id="sizePill"></div>
       </div>
       <div class="panel">
@@ -218,7 +216,7 @@ async function renderTry(id, query) {
 
   const viewer = document.getElementById('viewer');
   const stage = document.getElementById('stage3d');
-  let mode = photos.length ? 'photo' : '3d';
+  let mode = photos.length ? 'ai' : '3d';
   const lastState = { params: null };
   const aiImg = document.getElementById('aiImg');
   const aiStatus = document.getElementById('aiStatus');
@@ -403,7 +401,7 @@ async function renderAdmin() {
         designs
           .map(
             (d) => `<div class="admin-item">
-          <div class="thumb" style="--c:${safeColor(d.color)}">${coverOf(d) ? `<img src="${esc(coverOf(d))}" alt="">` : silhouette(d)}</div>
+          <div class="thumb" style="--c:${safeColor(d.color)}">${adminThumb(d) ? `<img src="${esc(adminThumb(d))}" alt="">` : silhouette(d)}</div>
           <div class="meta"><b>${esc(d.name)}</b><span>${d.price != null ? esc(d.price) + ' ر.ع' : 'بدون سعر'} · ${esc(LABELS.fit[d.fit] || '')} ${d.published ? '' : '· <em>مخفي</em>'}</span></div>
           <div class="row"><button class="btn small" data-edit="${esc(d.id)}">تعديل</button><button class="btn small danger" data-del="${esc(d.id)}">حذف</button></div>
         </div>`,
@@ -611,9 +609,16 @@ function openEditor(d) {
         if (pending.body) v.image_url = await upload(pending.body);
         if (pending.sleeve !== undefined) v.sleeve_url = pending.sleeve ? await upload(pending.sleeve) : null;
       }
-      const res = isNew ? await sb.from('designs').insert(v) : await sb.from('designs').update(v).eq('id', d.id);
+      if (pending.photos) v.cover_url = null;
+      const res = isNew
+        ? await sb.from('designs').insert(v).select('id').single()
+        : await sb.from('designs').update(v).eq('id', d.id).select('id').single();
       if (res.error) throw res.error;
-      toast('تم الحفظ');
+      // Prepare the gallery cover (model photo) in the background.
+      if (v.published && (pending.photos || !d.cover_url)) {
+        sb.functions.invoke('tryon', { body: { design_id: res.data.id, height: 160, weight: 60, heel: 'black7', sheila: true } }).then(() => renderAdmin());
+        toast('تم الحفظ، والعارضة تتجهز خلال دقيقة');
+      } else toast('تم الحفظ');
       close();
       renderAdmin();
     } catch (err) {
