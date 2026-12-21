@@ -92,7 +92,7 @@ async function renderHome() {
       <h1>عباءتك،<br><span class="gold">على مقاسك تماماً</span></h1>
       <p class="lead">اختاري العباية، أدخلي طولك ووزنك، وشوفيها على عارضة بمقاسك قبل لا تطلبينها.</p>
       <a href="#collection" class="btn primary" data-scroll>استكشفي المجموعة</a>
-      <div class="hero-stats"><div><b>✨</b><span>عارضة بمقاسك</span></div><div><b>صور</b><span>حقيقية</span></div><div><b>3D</b><span>دوران 360°</span></div></div>
+      <div class="hero-stats"><div><b>✨</b><span>عارضة بمقاسك</span></div><div><b>صور</b><span>واقعية</span></div><div><b>3D</b><span>دوران 360°</span></div></div>
     </section>
     <section id="collection" class="collection">
       <div class="sec-head"><h2>المجموعة</h2><span class="count" id="count"></span></div>
