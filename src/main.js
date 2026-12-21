@@ -174,9 +174,9 @@ async function renderTry(id, query) {
           ${photos.length ? '' : '<button class="icon-btn" id="rot" title="دوران">⟳</button>'}
           <button class="icon-btn" id="share" title="مشاركة">⇪</button>
         </div>
-        ${photos.length ? `<div class="mode-switch"><button data-view="360" class="spin-btn" hidden>360°</button><button class="active" data-view="front">أمام</button><button data-view="side">جنب</button><button data-view="back">خلف</button></div>` : ''}
+        ${photos.length ? '<div class="spin-badge">360°</div>' : ''}
         <div class="ai-view" id="aiView"><img id="aiImg" alt="" draggable="false" ${coverOf(design) ? `src="${esc(coverOf(design))}"` : ''}><video id="spin" muted playsinline loop preload="auto"></video><div class="ai-status" id="aiStatus"></div>
-          <p class="swipe-hint">‹ اسحبي لتلفّي العارضة ›</p></div>
+          <p class="spin-note" id="spinNote"></p><p class="swipe-hint">‹ اسحبي لتلفّي العارضة ›</p></div>
         <div class="stage3d" id="stage3d"></div>
         <div class="size-pill" id="sizePill"></div>
       </div>
@@ -226,19 +226,27 @@ async function renderTry(id, query) {
   const aiStatus = document.getElementById('aiStatus');
   let aiSeq = 0;
   let aiTimer = 0;
-  const VIEWS = ['front', 'side', 'back'];
-  let view = 'front';
-  const aiKey = () => [state.height, state.weight, state.heelId, state.sheila, state.skin, view].join('|');
+  const aiKey = () => [state.height, state.weight, state.heelId, state.sheila, state.skin].join('|');
   let aiShown = '';
+  const spin = document.getElementById('spin');
+  const spinNote = document.getElementById('spinNote');
+  const note = (t) => {
+    spinNote.textContent = t;
+    spinNote.classList.toggle('on', !!t);
+  };
+  // Each look (size, height, heels, sheila, skin) has its own model photo and its own 360° video.
   async function requestAi() {
     if (!aiImg || aiShown === aiKey()) return;
     const seq = ++aiSeq;
     const key = aiKey();
+    viewer.classList.remove('spinning');
+    spin.pause();
+    note('');
     aiStatus.className = 'ai-status loading';
-    aiStatus.innerHTML = `<span class="spinner"></span><b>${view === 'front' ? 'نجهّز العارضة بمقاسك…' : view === 'side' ? 'نلفّ العارضة على الجنب…' : 'نلفّ العارضة للخلف…'}</b><small>أول مرة تاخذ حوالي ٣٠ ثانية</small>`;
+    aiStatus.innerHTML = '<span class="spinner"></span><b>نجهّز العارضة بمقاسك…</b><small>أول مرة تاخذ حوالي ٣٠ ثانية</small>';
     try {
       const { data, error } = await sb.functions.invoke('tryon', {
-        body: { design_id: design.id, height: state.height, weight: state.weight, heel: state.heelId, sheila: state.sheila, view, skin: SKIN_KEYS[state.skin] || 'fair' },
+        body: { design_id: design.id, height: state.height, weight: state.weight, heel: state.heelId, sheila: state.sheila, view: 'front', skin: SKIN_KEYS[state.skin] || 'fair' },
       });
       if (seq !== aiSeq) return;
       if (error) {
@@ -257,6 +265,7 @@ async function renderTry(id, query) {
       aiShown = key;
       aiStatus.className = 'ai-status';
       aiStatus.innerHTML = '';
+      loadSpin(data.url, seq, 0);
     } catch (e) {
       if (seq !== aiSeq) return;
       aiStatus.className = 'ai-status error';
@@ -265,6 +274,31 @@ async function renderTry(id, query) {
           ? '<b>العرض على عارضة غير مفعّل بعد</b>'
           : '<b>تعذر تجهيز العارضة الحين</b><small>حاولي مرة ثانية بعد شوي</small>';
     }
+  }
+  async function loadSpin(src, seq, tries) {
+    if (seq !== aiSeq) return;
+    try {
+      const { data } = await sb.functions.invoke('turntable', { body: { design_id: design.id, src } });
+      if (seq !== aiSeq) return;
+      if (data?.status === 'ready' && safeUrl(data.url)) {
+        if (spin.src !== safeUrl(data.url)) {
+          spin.src = safeUrl(data.url);
+          await new Promise((res) => spin.addEventListener('loadeddata', res, { once: true }));
+          if (seq !== aiSeq) return;
+        }
+        note('');
+        spin.currentTime = 0;
+        viewer.classList.add('spinning');
+        spin.play().catch(() => {});
+        return;
+      }
+      if (data?.status === 'processing' && tries < 40) {
+        note('نجهّز لفّة الـ٣٦٠ لهذا المقاس… تاخذ ٢ إلى ٤ دقايق أول مرة');
+        setTimeout(() => loadSpin(src, seq, tries + 1), 15000);
+        return;
+      }
+    } catch {}
+    if (seq === aiSeq) note('');
   }
   const ensureStudio = () => {
     if (!studio) {
@@ -286,35 +320,6 @@ async function renderTry(id, query) {
       studio = null;
     }
   };
-  const spin = document.getElementById('spin');
-  const setView = (v) => {
-    view = v;
-    viewer.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === v));
-    viewer.classList.toggle('spinning', v === '360');
-    if (v === '360') {
-      aiSeq++;
-      aiStatus.className = 'ai-status';
-      spin.play().catch(() => {});
-      return;
-    }
-    spin.pause();
-    requestAi();
-  };
-  // 360° video of the model turning, made once per design.
-  let spinPolls = 0;
-  let touched = false;
-  const loadSpin = async () => {
-    if (!photos.length) return;
-    try {
-      const { data } = await sb.functions.invoke('turntable', { body: { design_id: design.id } });
-      if (data?.status === 'ready' && safeUrl(data.url)) {
-        spin.src = safeUrl(data.url);
-        viewer.querySelector('.spin-btn').hidden = false;
-        if (!touched && view === 'front') setView('360');
-      } else if (data && data.status !== 'failed' && spinPolls++ < 12) setTimeout(loadSpin, 20000);
-    } catch {}
-  };
-  loadSpin();
   // Drag across the video to turn the model by hand.
   let drag = null;
   spin.addEventListener('pointerdown', (e) => {
@@ -332,29 +337,10 @@ async function renderTry(id, query) {
   const endDrag = () => {
     if (!drag) return;
     drag = null;
-    setTimeout(() => !drag && view === '360' && spin.play().catch(() => {}), 1500);
+    setTimeout(() => !drag && viewer.classList.contains('spinning') && spin.play().catch(() => {}), 1500);
   };
   spin.addEventListener('pointerup', endDrag);
   spin.addEventListener('pointercancel', endDrag);
-  viewer.querySelectorAll('[data-view]').forEach((b) =>
-    b.addEventListener('click', () => {
-      touched = true;
-      setView(b.dataset.view);
-    }),
-  );
-  // Swipe sideways on the model to turn her around.
-  const aiView = document.getElementById('aiView');
-  let sx = null;
-  aiView.addEventListener('pointerdown', (e) => (sx = view === '360' ? null : e.clientX));
-  aiView.addEventListener('pointerup', (e) => {
-    if (sx === null) return;
-    const dx = e.clientX - sx;
-    sx = null;
-    if (Math.abs(dx) < 40) return;
-    touched = true;
-    const i = VIEWS.indexOf(view);
-    setView(VIEWS[(i + (dx < 0 ? 1 : VIEWS.length - 1)) % VIEWS.length]);
-  });
   const carousel = document.getElementById('carousel');
   if (carousel) {
     carousel.addEventListener('scroll', () => {
@@ -462,8 +448,6 @@ async function renderTry(id, query) {
     el.addEventListener(el.tagName === 'INPUT' ? 'input' : 'click', () => {
       if (mode === 'photo') setMode('3d');
       else if (mode === 'ai') {
-        touched = true;
-        if (view === '360') return setView('front');
         clearTimeout(aiTimer);
         aiTimer = setTimeout(requestAi, 900);
       }
@@ -724,7 +708,7 @@ function openEditor(d) {
       if (v.published && (pending.photos || !d.cover_url)) {
         sb.functions
           .invoke('tryon', { body: { design_id: res.data.id, height: 160, weight: 60, heel: 'black7', sheila: true, skin: 'fair' } })
-          .then(() => sb.functions.invoke('turntable', { body: { design_id: res.data.id } }))
+          .then(({ data: t }) => t?.url && sb.functions.invoke('turntable', { body: { design_id: res.data.id, src: t.url } }))
           .then(() => renderAdmin());
         toast('تم الحفظ، والعارضة تتجهز خلال دقيقة');
       } else toast('تم الحفظ');

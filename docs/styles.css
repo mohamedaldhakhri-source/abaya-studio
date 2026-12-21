@@ -340,3 +340,9 @@ button.code.big { font-size: 13px; padding: 4px 10px; margin-bottom: 6px; cursor
 .viewer.spinning #spin { display: block; }
 .viewer.spinning #aiImg { visibility: hidden; }
 .spin-btn { font-family: 'Marcellus', serif; }
+/* 360-only viewer */
+.spin-badge { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 5; font-family: 'Marcellus', serif; font-size: 13px; padding: 6px 14px; border-radius: 999px; background: var(--navygrad); color: #fff; box-shadow: 0 6px 18px rgba(2, 54, 139, 0.25); }
+.spin-note { position: absolute; top: 52px; left: 16px; right: 16px; margin: 0 auto; max-width: 320px; text-align: center; font-size: 12px; padding: 7px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(6px); color: var(--navy); display: none; pointer-events: none; }
+.spin-note.on { display: block; }
+.swipe-hint { display: none; }
+.viewer.spinning .swipe-hint { display: block; }
