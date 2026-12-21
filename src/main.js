@@ -162,7 +162,8 @@ async function renderTry(id, query) {
           <button class="icon-btn" id="rot" title="دوران">⟳</button>
           <button class="icon-btn" id="share" title="مشاركة">⇪</button>
         </div>
-        ${photos.length ? `<div class="mode-switch"><button class="active" data-mode="photo">الصور الحقيقية</button><button data-mode="3d">مجسم 3D</button></div>` : ''}
+        ${photos.length ? `<div class="mode-switch"><button class="active" data-mode="photo">الصور الحقيقية</button><button data-mode="ai">✨ على عارضة</button><button data-mode="3d">3D</button></div>` : ''}
+        <div class="ai-view" id="aiView"><img id="aiImg" alt=""><div class="ai-status" id="aiStatus"></div></div>
         <div class="stage3d" id="stage3d"></div>
         ${photos.length ? `<div class="photo-view" id="photoView">
           <div class="carousel" id="carousel">${photos.map((u) => `<figure><img src="${esc(u)}" alt=""></figure>`).join('')}</div>
@@ -211,6 +212,48 @@ async function renderTry(id, query) {
   const stage = document.getElementById('stage3d');
   let mode = photos.length ? 'photo' : '3d';
   const lastState = { params: null };
+  const aiImg = document.getElementById('aiImg');
+  const aiStatus = document.getElementById('aiStatus');
+  let aiSeq = 0;
+  let aiTimer = 0;
+  const aiKey = () => [state.height, state.weight, state.heelId, state.sheila].join('|');
+  let aiShown = '';
+  async function requestAi() {
+    if (!aiImg || aiShown === aiKey()) return;
+    const seq = ++aiSeq;
+    const key = aiKey();
+    aiStatus.className = 'ai-status loading';
+    aiStatus.innerHTML = '<span class="spinner"></span><b>نجهّز العارضة بمقاسك…</b><small>أول مرة تاخذ حوالي ٣٠ ثانية</small>';
+    try {
+      const { data, error } = await sb.functions.invoke('tryon', {
+        body: { design_id: design.id, height: state.height, weight: state.weight, heel: state.heelId, sheila: state.sheila },
+      });
+      if (seq !== aiSeq) return;
+      if (error) {
+        let code = '';
+        try {
+          code = (await error.context.json()).error;
+        } catch {}
+        throw new Error(code || 'failed');
+      }
+      await new Promise((res, rej) => {
+        aiImg.onload = res;
+        aiImg.onerror = rej;
+        aiImg.src = safeUrl(data.url);
+      });
+      if (seq !== aiSeq) return;
+      aiShown = key;
+      aiStatus.className = 'ai-status';
+      aiStatus.innerHTML = '';
+    } catch (e) {
+      if (seq !== aiSeq) return;
+      aiStatus.className = 'ai-status error';
+      aiStatus.innerHTML =
+        e.message === 'not_configured'
+          ? '<b>العرض على عارضة غير مفعّل بعد</b><small>شوفي الصور الحقيقية أو المجسم 3D</small>'
+          : '<b>تعذر تجهيز العارضة الحين</b><small>حاولي مرة ثانية بعد شوي</small>';
+    }
+  }
   const ensureStudio = () => {
     if (!studio) {
       studio = new Studio(stage);
@@ -222,6 +265,7 @@ async function renderTry(id, query) {
     mode = m;
     viewer.dataset.mode = m;
     viewer.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('active', b.dataset.mode === m));
+    if (m === 'ai') requestAi();
     if (m === '3d') {
       ensureStudio();
       if (lastState.params) studio.update(lastState.params);
@@ -321,7 +365,13 @@ async function renderTry(id, query) {
   });
   // Changing the body or the styling means the customer wants to see it on the model.
   app.querySelectorAll('.panel input, .panel [data-skin], .panel [data-heel]').forEach((el) =>
-    el.addEventListener(el.tagName === 'INPUT' ? 'input' : 'click', () => mode !== '3d' && setMode('3d')),
+    el.addEventListener(el.tagName === 'INPUT' ? 'input' : 'click', () => {
+      if (mode === 'photo') setMode('3d');
+      else if (mode === 'ai') {
+        clearTimeout(aiTimer);
+        aiTimer = setTimeout(requestAi, 900);
+      }
+    }),
   );
   setMode(mode);
   refresh();

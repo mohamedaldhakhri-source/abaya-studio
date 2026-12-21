@@ -276,3 +276,18 @@ input[type='range']::-moz-range-thumb { width: 22px; height: 22px; border-radius
 .manual { margin: 6px 0 10px; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.02); }
 .manual summary { cursor: pointer; color: var(--muted); font-size: 14px; }
 .manual[open] summary { margin-bottom: 12px; }
+
+/* AI model view */
+.ai-view { position: absolute; inset: 0; display: none; background: radial-gradient(60% 50% at 50% 40%, rgba(212, 176, 106, 0.16), transparent 70%), #0b0a0c; }
+.viewer[data-mode='ai'] .ai-view { display: block; }
+.viewer[data-mode='ai'] .stage3d { display: none; }
+.viewer[data-mode='ai'] .photo-view { display: none; }
+.ai-view img { width: 100%; height: 100%; object-fit: contain; }
+.ai-view img:not([src]) { visibility: hidden; }
+.ai-status { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 20px; }
+.ai-status.loading, .ai-status.error { display: flex; background: rgba(11, 10, 12, 0.72); backdrop-filter: blur(6px); }
+.ai-status b { font-family: 'El Messiri', serif; font-size: 18px; }
+.ai-status small { color: var(--muted); }
+.spinner { width: 42px; height: 42px; border-radius: 50%; border: 3px solid rgba(212, 176, 106, 0.2); border-top-color: var(--gold); animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.mode-switch button { padding: 7px 11px; }
