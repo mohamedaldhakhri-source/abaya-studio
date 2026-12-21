@@ -74,7 +74,7 @@ export class Studio {
     controls.maxPolarAngle = Math.PI * 0.56;
     controls.autoRotateSpeed = 1.4;
 
-    scene.add(new THREE.HemisphereLight(0xfff4e6, 0x1a1410, 1.1));
+    scene.add(new THREE.HemisphereLight(0xf4f2ff, 0x8f88b0, 1.0));
     const key = new THREE.DirectionalLight(0xfff1dc, 2.6);
     key.position.set(2.2, 4, 3);
     key.castShadow = true;
@@ -96,7 +96,7 @@ export class Studio {
     // Stage
     const stage = new THREE.Mesh(
       new THREE.CylinderGeometry(1.05, 1.12, 0.06, 96),
-      new THREE.MeshPhysicalMaterial({ color: 0x0c0b0d, roughness: 0.45, metalness: 0.1, clearcoat: 0.5, clearcoatRoughness: 0.3 }),
+      new THREE.MeshPhysicalMaterial({ color: 0xf3f1fb, roughness: 0.35, metalness: 0.05, clearcoat: 0.6, clearcoatRoughness: 0.25 }),
     );
     stage.position.y = -0.03;
     stage.receiveShadow = true;

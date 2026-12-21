@@ -87,8 +87,8 @@ async function renderHome() {
   teardown();
   app.innerHTML = `
     <section class="hero">
-      <div class="hero-glow"></div>
-      <p class="eyebrow latin-eyebrow">Rain Collection · شتاء ٢٠٢٦</p>
+      <img class="hero-art" src="brand/rain-brand.jpg" alt="RAIN Collection · عبايات راين">
+      <p class="eyebrow latin-eyebrow">مجموعة شتاء ٢٠٢٦</p>
       <h1>عباءتك،<br><span class="gold">على مقاسك تماماً</span></h1>
       <p class="lead">اختاري العباية، أدخلي طولك ووزنك، وشوفيها على عارضة بمقاسك قبل لا تطلبينها.</p>
       <a href="#collection" class="btn primary" data-scroll>استكشفي المجموعة</a>
@@ -99,8 +99,8 @@ async function renderHome() {
       <div class="grid" id="grid"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
     </section>
     <footer class="footer">
-      <div class="logo-mark big"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c-.4 0-.7.2-.9.5C9.6 5.4 5.5 10.9 5.5 14.6a6.5 6.5 0 0 0 13 0c0-3.7-4.1-9.2-5.6-11.6-.2-.3-.5-.5-.9-.5z" fill="currentColor"/><path d="M9.2 15.2a3 3 0 0 0 2.6 2.7" stroke="#1b1408" stroke-opacity=".45" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg></div>
-      <b class="latin">Rain Collection</b>
+      <span class="wordmark"><span class="rain">RAIN</span><span class="coll">COLLECTION</span></span>
+      <span class="ar-sub">عبايات راين</span>
       <a href="https://www.instagram.com/rain.collection1/" target="_blank" rel="noopener" class="btn ghost">${IG_ICON} rain.collection1</a>
     </footer>`;
   app.querySelector('[data-scroll]').addEventListener('click', (e) => {
@@ -256,7 +256,7 @@ async function renderTry(id, query) {
       aiStatus.className = 'ai-status error';
       aiStatus.innerHTML =
         e.message === 'not_configured'
-          ? '<b>العرض على عارضة غير مفعّل بعد</b><small>شوفي الصور الحقيقية أو المجسم 3D</small>'
+          ? '<b>العرض على عارضة غير مفعّل بعد</b><small>تقدرين تشوفينها على المجسم 3D</small>'
           : '<b>تعذر تجهيز العارضة الحين</b><small>حاولي مرة ثانية بعد شوي</small>';
     }
   }
@@ -435,7 +435,7 @@ function renderLogin() {
   app.innerHTML = `
     <section class="login">
       <form class="glass" id="loginForm">
-        <div class="logo-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c-.4 0-.7.2-.9.5C9.6 5.4 5.5 10.9 5.5 14.6a6.5 6.5 0 0 0 13 0c0-3.7-4.1-9.2-5.6-11.6-.2-.3-.5-.5-.9-.5z" fill="currentColor"/><path d="M9.2 15.2a3 3 0 0 0 2.6 2.7" stroke="#1b1408" stroke-opacity=".45" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg></div>
+        <img class="brand-img" src="brand/rain-brand.jpg" alt="">
         <h2>دخول المصمم</h2>
         <label class="input"><span>اسم المستخدم</span><input name="user" autocomplete="username" value="admin" required></label>
         <label class="input"><span>كلمة المرور</span><input name="pass" type="password" autocomplete="current-password" required></label>
