@@ -169,7 +169,8 @@ function loadImage(url) {
 
 /** Returns a texture immediately; if the design has an uploaded fabric image it is painted in when loaded. */
 export function fabricTexture(d, part, renderer) {
-  const key = [d.color, d.accent, d.pattern, d.image_url || '', part].join('|');
+  const src = part === 'sleeve' ? d.sleeve_url || d.image_url : d.image_url;
+  const key = [d.color, d.accent, d.pattern, src || '', part].join('|');
   if (cache.has(key)) return cache.get(key);
   const size = 1024;
   const canvas = makeCanvas(size);
@@ -179,17 +180,28 @@ export function fabricTexture(d, part, renderer) {
     ctx.fillStyle = d.color || '#111';
     ctx.fillRect(0, 0, size, size);
     if (img) {
+      // Mirror alternate tiles so the photo swatch repeats without visible seams.
       const tile = size / 4;
       const h = tile * (img.height / img.width);
-      for (let y = 0; y < size; y += h) for (let x = 0; x < size; x += tile) ctx.drawImage(img, x, y, tile, h);
+      let row = 0;
+      for (let y = 0; y < size; y += h, row++) {
+        let col = 0;
+        for (let x = 0; x < size; x += tile, col++) {
+          ctx.save();
+          ctx.translate(x + (col % 2 ? tile : 0), y + (row % 2 ? h : 0));
+          ctx.scale(col % 2 ? -1 : 1, row % 2 ? -1 : 1);
+          ctx.drawImage(img, 0, 0, tile, h);
+          ctx.restore();
+        }
+      }
     }
-    weave(ctx, size, d.color || '#111');
+    if (!img) weave(ctx, size, d.color || '#111');
     drawPattern(ctx, size, d, part);
   };
   paint(null);
   const tex = toTexture(canvas, renderer);
-  if (d.image_url) {
-    loadImage(d.image_url)
+  if (src) {
+    loadImage(src)
       .then((img) => {
         paint(img);
         tex.needsUpdate = true;

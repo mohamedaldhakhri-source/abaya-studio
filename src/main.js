@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, SUPABASE_KEY, ADMIN_EMAIL, BUCKET } from './config.js';
 import { Studio, SKIN_TONES, recommendSize, bodyMetrics } from './studio.js';
+import { analyzeAbaya, loadFileImage, shrink } from './analyze.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const app = document.getElementById('app');
@@ -25,7 +26,8 @@ const HEELS = [
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const safeColor = (c, fb = '#111111') => (/^#[0-9a-f]{3,8}$/i.test(c || '') ? c : fb);
-const safeUrl = (u) => (/^https:\/\//.test(u || '') ? u : '');
+const safeUrl = (u) => (/^(https:|blob:)/.test(u || '') ? u : '');
+const coverOf = (d) => safeUrl((d.photos || [])[0]) || safeUrl(d.image_url);
 
 function toast(msg) {
   const t = document.createElement('div');
@@ -109,7 +111,7 @@ async function renderHome() {
             (d, i) => `
       <a class="card" href="#/try/${encodeURIComponent(d.id)}" style="--i:${i}">
         <div class="card-media" style="--c:${safeColor(d.color)};--a:${safeColor(d.accent, '#c9a45c')}">
-          ${safeUrl(d.image_url) ? `<img src="${esc(safeUrl(d.image_url))}" alt="" loading="lazy">` : silhouette(d)}
+          ${coverOf(d) ? `<img src="${esc(coverOf(d))}" alt="" loading="lazy">` : silhouette(d)}
           <span class="try-badge">جرّبيها 3D</span>
         </div>
         <div class="card-body"><h3>${esc(d.name)}</h3>
@@ -151,6 +153,7 @@ async function renderTry(id, query) {
   };
 
 
+  const photos = (design.photos || []).map(safeUrl).filter(Boolean);
   app.innerHTML = `
     <section class="tryon">
       <div class="viewer" id="viewer">
@@ -159,8 +162,13 @@ async function renderTry(id, query) {
           <button class="icon-btn" id="rot" title="دوران">⟳</button>
           <button class="icon-btn" id="share" title="مشاركة">⇪</button>
         </div>
+        ${photos.length ? `<div class="mode-switch"><button class="active" data-mode="photo">الصور الحقيقية</button><button data-mode="3d">مجسم 3D</button></div>` : ''}
+        <div class="stage3d" id="stage3d"></div>
+        ${photos.length ? `<div class="photo-view" id="photoView">
+          <div class="carousel" id="carousel">${photos.map((u) => `<figure><img src="${esc(u)}" alt=""></figure>`).join('')}</div>
+          ${photos.length > 1 ? `<div class="dots">${photos.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}
+        </div>` : ''}
         <div class="size-pill" id="sizePill"></div>
-        <p class="hint">اسحبي للتدوير · قرّبي بإصبعين</p>
       </div>
       <div class="panel">
         <div class="panel-handle"></div>
@@ -200,7 +208,36 @@ async function renderTry(id, query) {
     </section>`;
 
   const viewer = document.getElementById('viewer');
-  studio = new Studio(viewer);
+  const stage = document.getElementById('stage3d');
+  let mode = photos.length ? 'photo' : '3d';
+  const lastState = { params: null };
+  const ensureStudio = () => {
+    if (!studio) {
+      studio = new Studio(stage);
+      studio.setAutoRotate(state.rotate);
+    }
+    return studio;
+  };
+  const setMode = (m) => {
+    mode = m;
+    viewer.dataset.mode = m;
+    viewer.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('active', b.dataset.mode === m));
+    if (m === '3d') {
+      ensureStudio();
+      if (lastState.params) studio.update(lastState.params);
+    } else if (studio) {
+      studio.dispose();
+      studio = null;
+    }
+  };
+  viewer.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  const carousel = document.getElementById('carousel');
+  if (carousel) {
+    carousel.addEventListener('scroll', () => {
+      const i = Math.round(Math.abs(carousel.scrollLeft) / carousel.clientWidth);
+      viewer.querySelectorAll('.dots i').forEach((dot, k) => dot.classList.toggle('on', k === i));
+    });
+  }
   const hIn = document.getElementById('h');
   const wIn = document.getElementById('w');
   hIn.value = state.height;
@@ -212,7 +249,7 @@ async function renderTry(id, query) {
     const rec = recommendSize(state.height, state.weight);
     document.getElementById('sizePill').innerHTML = `المقاس المقترح <b>${rec.size}</b> · طول <b>${rec.inches}</b> إنش`;
     localStorage.setItem('abaya-prefs', JSON.stringify({ height: state.height, weight: state.weight, skin: state.skin, heelId: state.heelId }));
-    studio.update({
+    lastState.params = {
       height: state.height,
       weight: state.weight,
       skin: state.skin,
@@ -222,7 +259,8 @@ async function renderTry(id, query) {
       fit: design.fit,
       sleeve: design.sleeve,
       sheila: state.sheila,
-    });
+    };
+    if (studio) studio.update(lastState.params);
   };
   let pending = 0;
   const schedule = () => {
@@ -264,6 +302,7 @@ async function renderTry(id, query) {
   );
   document.getElementById('rot').addEventListener('click', (e) => {
     state.rotate = !state.rotate;
+    if (mode !== '3d') setMode('3d');
     studio.setAutoRotate(state.rotate);
     e.currentTarget.classList.toggle('active', state.rotate);
   });
@@ -280,6 +319,11 @@ async function renderTry(id, query) {
       /* user cancelled */
     }
   });
+  // Changing the body or the styling means the customer wants to see it on the model.
+  app.querySelectorAll('.panel input, .panel [data-skin], .panel [data-heel]').forEach((el) =>
+    el.addEventListener(el.tagName === 'INPUT' ? 'input' : 'click', () => mode !== '3d' && setMode('3d')),
+  );
+  setMode(mode);
   refresh();
 }
 
@@ -301,7 +345,7 @@ async function renderAdmin() {
         designs
           .map(
             (d) => `<div class="admin-item">
-          <div class="thumb" style="--c:${safeColor(d.color)}">${safeUrl(d.image_url) ? `<img src="${esc(safeUrl(d.image_url))}" alt="">` : silhouette(d)}</div>
+          <div class="thumb" style="--c:${safeColor(d.color)}">${coverOf(d) ? `<img src="${esc(coverOf(d))}" alt="">` : silhouette(d)}</div>
           <div class="meta"><b>${esc(d.name)}</b><span>${d.price != null ? esc(d.price) + ' ر.ع' : 'بدون سعر'} · ${esc(LABELS.fit[d.fit] || '')} ${d.published ? '' : '· <em>مخفي</em>'}</span></div>
           <div class="row"><button class="btn small" data-edit="${esc(d.id)}">تعديل</button><button class="btn small danger" data-del="${esc(d.id)}">حذف</button></div>
         </div>`,
@@ -367,7 +411,7 @@ function renderLogin() {
 
 function openEditor(d) {
   const isNew = !d;
-  d = d || { name: '', description: '', price: '', color: '#0d0d0f', accent: '#c9a45c', pattern: 'border', fit: 'flowing', sleeve: 'wide', length: 'ankle', published: true };
+  d = d || { name: '', description: '', price: '', color: '#0d0d0f', accent: '#c9a45c', pattern: 'plain', fit: 'flowing', sleeve: 'wide', length: 'ankle', published: true, photos: [], sheer_sleeves: false };
   const opts = (map, cur) => Object.entries(map).map(([k, v]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${v}</option>`).join('');
   const sheet = document.createElement('div');
   sheet.className = 'sheet-wrap';
@@ -377,23 +421,32 @@ function openEditor(d) {
       <div class="editor">
         <div class="preview" id="preview"></div>
         <form id="ed" class="form">
-          <label class="input"><span>الاسم</span><input name="name" required value="${esc(d.name)}"></label>
-          <label class="input"><span>الوصف</span><textarea name="description" rows="2">${esc(d.description || '')}</textarea></label>
+          <label class="upload">
+            <input name="photos" type="file" accept="image/*" multiple>
+            <div class="upload-box"><b>📷 صور العباية</b><span>ارفع صورة أو أكثر، والبرنامج يطلع اللون والقماش والأكمام بنفسه</span></div>
+          </label>
+          <div class="photo-strip" id="strip"></div>
+          <p class="auto-note" id="autoNote"></p>
+          <label class="input"><span>اسم التصميم</span><input name="name" required value="${esc(d.name)}"></label>
           <div class="two">
             <label class="input"><span>السعر (ر.ع)</span><input name="price" type="number" step="0.5" min="0" inputmode="decimal" value="${esc(d.price ?? '')}"></label>
             <label class="input"><span>الطول</span><select name="length">${opts(LABELS.length, d.length || 'ankle')}</select></label>
           </div>
-          <div class="two">
-            <label class="input"><span>اللون الأساسي</span><input name="color" type="color" value="${safeColor(d.color)}"></label>
-            <label class="input"><span>لون التطريز</span><input name="accent" type="color" value="${safeColor(d.accent, '#c9a45c')}"></label>
-          </div>
-          <label class="input"><span>النقشة</span><select name="pattern">${opts(LABELS.pattern, d.pattern)}</select></label>
-          <div class="two">
-            <label class="input"><span>القَصّة</span><select name="fit">${opts(LABELS.fit, d.fit)}</select></label>
-            <label class="input"><span>الأكمام</span><select name="sleeve">${opts(LABELS.sleeve, d.sleeve)}</select></label>
-          </div>
-          <label class="input"><span>صورة القماش / التصميم (اختياري)</span><input name="image" type="file" accept="image/*"></label>
-          ${d.image_url ? `<label class="toggle"><input type="checkbox" name="clear_image"><span></span>إزالة الصورة الحالية</label>` : ''}
+          <label class="input"><span>الوصف (اختياري)</span><textarea name="description" rows="2">${esc(d.description || '')}</textarea></label>
+          <details class="manual">
+            <summary>تعديل يدوي (اختياري)</summary>
+            <div class="two">
+              <label class="input"><span>اللون الأساسي</span><input name="color" type="color" value="${safeColor(d.color)}"></label>
+              <label class="input"><span>لون الحواف</span><input name="accent" type="color" value="${safeColor(d.accent, '#c9a45c')}"></label>
+            </div>
+            <label class="input"><span>النقشة المرسومة</span><select name="pattern">${opts(LABELS.pattern, d.pattern)}</select></label>
+            <div class="two">
+              <label class="input"><span>القَصّة</span><select name="fit">${opts(LABELS.fit, d.fit)}</select></label>
+              <label class="input"><span>الأكمام</span><select name="sleeve">${opts(LABELS.sleeve, d.sleeve)}</select></label>
+            </div>
+            <label class="toggle"><input type="checkbox" name="sheer_sleeves" ${d.sheer_sleeves ? 'checked' : ''}><span></span>أكمام شفافة</label>
+            <label class="toggle"><input type="checkbox" name="clear_fabric"><span></span>استخدم اللون فقط بدون قماش الصورة</label>
+          </details>
           <label class="toggle"><input type="checkbox" name="published" ${d.published ? 'checked' : ''}><span></span>منشور للعملاء</label>
           <button class="btn primary wide" type="submit">حفظ</button>
         </form>
@@ -402,9 +455,18 @@ function openEditor(d) {
   document.body.appendChild(sheet);
   requestAnimationFrame(() => sheet.classList.add('open'));
   const form = sheet.querySelector('#ed');
+  const strip = sheet.querySelector('#strip');
+  const note = sheet.querySelector('#autoNote');
   const preview = new Studio(sheet.querySelector('#preview'), { compact: true });
   preview.setAutoRotate(true);
-  let localImage = null;
+  // New uploads waiting to be saved.
+  const pending = { photos: null, body: null, sleeve: undefined };
+  const local = { photos: null, body: null, sleeve: undefined };
+  const showStrip = (urls) => {
+    strip.innerHTML = urls.map((u) => `<img src="${esc(safeUrl(u))}" alt="">`).join('');
+  };
+  showStrip(d.photos || []);
+
   const read = () => {
     const f = new FormData(form);
     return {
@@ -418,20 +480,50 @@ function openEditor(d) {
       fit: f.get('fit'),
       sleeve: f.get('sleeve'),
       length: f.get('length'),
+      sheer_sleeves: f.get('sheer_sleeves') === 'on',
       published: f.get('published') === 'on',
+    };
+  };
+  const fabricUrls = () => {
+    if (form.clear_fabric.checked) return { image_url: null, sleeve_url: null };
+    return {
+      image_url: local.body || d.image_url || null,
+      sleeve_url: local.sleeve !== undefined ? local.sleeve : d.sleeve_url || null,
     };
   };
   const syncPreview = () => {
     const v = read();
-    const clear = form.clear_image && form.clear_image.checked;
-    const image_url = localImage || (clear ? null : d.image_url);
-    preview.update({ height: 165, weight: 60, design: { ...v, image_url }, heel: HEELS[1].heel, length: v.length, sheila: true, skin: SKIN_TONES.sand });
+    preview.update({ height: 165, weight: 60, design: { ...v, ...fabricUrls() }, heel: HEELS[1].heel, length: v.length, sheila: true, skin: SKIN_TONES.sand });
   };
-  form.addEventListener('input', syncPreview);
-  form.image.addEventListener('change', () => {
-    const file = form.image.files[0];
-    localImage = file ? URL.createObjectURL(file) : null;
-    syncPreview();
+  form.addEventListener('input', (e) => {
+    if (e.target.name !== 'photos') syncPreview();
+  });
+  form.photos.addEventListener('change', async () => {
+    const files = [...form.photos.files];
+    if (!files.length) return;
+    note.textContent = 'جارٍ قراءة الصورة…';
+    try {
+      const imgs = await Promise.all(files.map(loadFileImage));
+      pending.photos = await Promise.all(imgs.map((im) => shrink(im)));
+      local.photos = pending.photos.map((b) => URL.createObjectURL(b));
+      showStrip(local.photos);
+      const a = await analyzeAbaya(imgs[0]);
+      pending.body = a.bodyCrop;
+      pending.sleeve = a.sleeveCrop;
+      local.body = URL.createObjectURL(a.bodyCrop);
+      local.sleeve = a.sleeveCrop ? URL.createObjectURL(a.sleeveCrop) : null;
+      form.color.value = a.color;
+      form.accent.value = a.accent;
+      form.pattern.value = 'plain';
+      form.sheer_sleeves.checked = a.sheer;
+      form.clear_fabric.checked = false;
+      note.innerHTML = `تم: اللون <i style="background:${safeColor(a.color)}"></i> · قماش الجسم من الصورة${a.sleeveCrop ? ' · قماش أكمام مختلف' : ''}${a.sheer ? ' (شفاف)' : ''}`;
+      if (!form.name.value) form.name.value = files[0].name.replace(/\.[^.]+$/, '').slice(0, 40);
+      syncPreview();
+    } catch (err) {
+      console.error(err);
+      note.textContent = 'تعذر قراءة الصورة، جرّب صورة ثانية';
+    }
   });
   syncPreview();
   const close = () => {
@@ -440,6 +532,12 @@ function openEditor(d) {
     setTimeout(() => sheet.remove(), 300);
   };
   sheet.querySelector('[data-close]').addEventListener('click', close);
+  const upload = async (blob) => {
+    const path = `${crypto.randomUUID()}.jpg`;
+    const up = await sb.storage.from(BUCKET).upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+    if (up.error) throw up.error;
+    return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+  };
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = form.querySelector('button[type=submit]');
@@ -447,15 +545,13 @@ function openEditor(d) {
     btn.textContent = 'جارٍ الحفظ…';
     try {
       const v = read();
-      const file = form.image.files[0];
-      if (file) {
-        const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
-        const path = `${crypto.randomUUID()}.${ext}`;
-        const up = await sb.storage.from(BUCKET).upload(path, file, { contentType: file.type, upsert: false });
-        if (up.error) throw up.error;
-        v.image_url = sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
-      } else if (form.clear_image && form.clear_image.checked) {
+      if (pending.photos) v.photos = await Promise.all(pending.photos.map(upload));
+      if (form.clear_fabric.checked) {
         v.image_url = null;
+        v.sleeve_url = null;
+      } else {
+        if (pending.body) v.image_url = await upload(pending.body);
+        if (pending.sleeve !== undefined) v.sleeve_url = pending.sleeve ? await upload(pending.sleeve) : null;
       }
       const res = isNew ? await sb.from('designs').insert(v) : await sb.from('designs').update(v).eq('id', d.id);
       if (res.error) throw res.error;

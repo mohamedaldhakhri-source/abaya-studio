@@ -205,6 +205,11 @@ export class Studio {
       });
     const bodyMat = fabric(bodyTex);
     const sleeveMat = fabric(sleeveTex);
+    if (design.sheer_sleeves) {
+      sleeveMat.transparent = true;
+      sleeveMat.opacity = 0.82;
+      sleeveMat.depthWrite = false;
+    }
 
     const body = new THREE.Group();
     body.position.y = heelH;
