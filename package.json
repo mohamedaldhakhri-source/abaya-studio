@@ -1,0 +1,17 @@
+{
+  "name": "abaya-studio",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --serve"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.1",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}
