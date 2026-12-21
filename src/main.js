@@ -14,6 +14,9 @@ const LABELS = {
   sleeve: { straight: 'مستقيم', wide: 'واسع', bell: 'جرس', butterfly: 'فراشة' },
   length: { floor: 'للأرض', ankle: 'للكاحل', midi: 'ميدي' },
 };
+// Skin swatch colour -> model skin tone for the AI.
+const SKIN_KEYS = { [SKIN_TONES.ivory]: 'fair', [SKIN_TONES.sand]: 'wheat', [SKIN_TONES.bronze]: 'tan', [SKIN_TONES.espresso]: 'dark' };
+
 const IG_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="17.4" cy="6.6" r="1.2" fill="currentColor"/></svg>';
 
 // Display-only heel styles for the mannequin (not products).
@@ -92,7 +95,7 @@ async function renderHome() {
       <h1>عباءتك،<br><span class="gold">على مقاسك تماماً</span></h1>
       <p class="lead">اختاري العباية، أدخلي طولك ووزنك، وشوفيها على عارضة بمقاسك قبل لا تطلبينها.</p>
       <a href="#collection" class="btn primary" data-scroll>استكشفي المجموعة</a>
-      <div class="hero-stats"><div><b>✨</b><span>عارضة بمقاسك</span></div><div><b>صور</b><span>واقعية</span></div><div><b>3D</b><span>دوران 360°</span></div></div>
+      <div class="hero-stats"><div><b>✨</b><span>عارضة بمقاسك</span></div><div><b>صور</b><span>واقعية</span></div><div><b>360°</b><span>أمام وجنب وخلف</span></div></div>
     </section>
     <section id="collection" class="collection">
       <div class="sec-head"><h2>المجموعة</h2><span class="count" id="count"></span></div>
@@ -123,7 +126,7 @@ async function renderHome() {
           ${coverOf(d) ? `<img src="${esc(coverOf(d))}" alt="" loading="lazy">` : silhouette(d)}
           <span class="try-badge">جرّبيها عليكِ ✨</span>
         </div>
-        <div class="card-body"><h3>${esc(d.name)}</h3>
+        <div class="card-body">${d.code ? `<span class="code">${esc(d.code)}</span>` : ''}<h3>${esc(d.name)}</h3>
           <p>${esc(`${LABELS.fit[d.fit] || ''} · ${LABELS.pattern[d.pattern] || ''}`)}</p>
           ${d.price != null ? `<span class="price">${esc(d.price)} ر.ع</span>` : ''}</div>
       </a>`,
@@ -155,7 +158,7 @@ async function renderTry(id, query) {
   const state = {
     height: +query.get('h') || prefs.height || 160,
     weight: +query.get('w') || prefs.weight || 60,
-    skin: prefs.skin || SKIN_TONES.sand,
+    skin: SKIN_KEYS[prefs.skin2] ? prefs.skin2 : SKIN_TONES.ivory,
     sheila: query.get('sh') !== '0',
     heelId: HEELS.some((x) => x.id === query.get('heel')) ? query.get('heel') : HEELS.some((x) => x.id === prefs.heelId) ? prefs.heelId : 'black7',
     rotate: false,
@@ -168,18 +171,19 @@ async function renderTry(id, query) {
       <div class="viewer" id="viewer">
         <a href="#/" class="back" aria-label="رجوع">‹</a>
         <div class="viewer-tools">
-          <button class="icon-btn" id="rot" title="دوران">⟳</button>
+          ${photos.length ? '' : '<button class="icon-btn" id="rot" title="دوران">⟳</button>'}
           <button class="icon-btn" id="share" title="مشاركة">⇪</button>
         </div>
-        ${photos.length ? `<div class="mode-switch"><button class="active" data-mode="ai">✨ على عارضة</button><button data-mode="3d">3D</button></div>` : ''}
-        <div class="ai-view" id="aiView"><img id="aiImg" alt="" ${coverOf(design) ? `src="${esc(coverOf(design))}"` : ''}><div class="ai-status" id="aiStatus"></div></div>
+        ${photos.length ? `<div class="mode-switch"><button class="active" data-view="front">أمام</button><button data-view="side">جنب</button><button data-view="back">خلف</button></div>` : ''}
+        <div class="ai-view" id="aiView"><img id="aiImg" alt="" draggable="false" ${coverOf(design) ? `src="${esc(coverOf(design))}"` : ''}><div class="ai-status" id="aiStatus"></div>
+          <p class="swipe-hint">‹ اسحبي لتلفّي العارضة ›</p></div>
         <div class="stage3d" id="stage3d"></div>
         <div class="size-pill" id="sizePill"></div>
       </div>
       <div class="panel">
         <div class="panel-handle"></div>
         <div class="title-row">
-          <div><p class="eyebrow">${esc(LABELS.pattern[design.pattern] || '')}</p><h2>${esc(design.name)}</h2></div>
+          <div>${design.code ? `<button class="code big" id="codeBtn" title="نسخ الكود">كود: ${esc(design.code)} ⧉</button>` : ''}<h2>${esc(design.name)}</h2></div>
           ${design.price != null ? `<span class="price big">${esc(design.price)} ر.ع</span>` : ''}
         </div>
         ${design.description ? `<p class="desc">${esc(design.description)}</p>` : ''}
@@ -194,7 +198,7 @@ async function renderTry(id, query) {
         <div class="tabpane active" data-pane="body">
           <label class="range"><span>الطول <b id="hv"></b></span><input type="range" id="h" min="140" max="190" step="1"></label>
           <label class="range"><span>الوزن <b id="wv"></b></span><input type="range" id="w" min="40" max="130" step="1"></label>
-          <div class="field-label">لون البشرة</div>
+          <div class="field-label">لون بشرة العارضة</div>
           <div class="swatches" id="skins">${Object.values(SKIN_TONES)
             .map((c) => `<button class="sw ${c === state.skin ? 'active' : ''}" data-skin="${c}" style="--c:${c}"></button>`)
             .join('')}</div>
@@ -222,17 +226,19 @@ async function renderTry(id, query) {
   const aiStatus = document.getElementById('aiStatus');
   let aiSeq = 0;
   let aiTimer = 0;
-  const aiKey = () => [state.height, state.weight, state.heelId, state.sheila].join('|');
+  const VIEWS = ['front', 'side', 'back'];
+  let view = 'front';
+  const aiKey = () => [state.height, state.weight, state.heelId, state.sheila, state.skin, view].join('|');
   let aiShown = '';
   async function requestAi() {
     if (!aiImg || aiShown === aiKey()) return;
     const seq = ++aiSeq;
     const key = aiKey();
     aiStatus.className = 'ai-status loading';
-    aiStatus.innerHTML = '<span class="spinner"></span><b>نجهّز العارضة بمقاسك…</b><small>أول مرة تاخذ حوالي ٣٠ ثانية</small>';
+    aiStatus.innerHTML = `<span class="spinner"></span><b>${view === 'front' ? 'نجهّز العارضة بمقاسك…' : view === 'side' ? 'نلفّ العارضة على الجنب…' : 'نلفّ العارضة للخلف…'}</b><small>أول مرة تاخذ حوالي ٣٠ ثانية</small>`;
     try {
       const { data, error } = await sb.functions.invoke('tryon', {
-        body: { design_id: design.id, height: state.height, weight: state.weight, heel: state.heelId, sheila: state.sheila },
+        body: { design_id: design.id, height: state.height, weight: state.weight, heel: state.heelId, sheila: state.sheila, view, skin: SKIN_KEYS[state.skin] || 'fair' },
       });
       if (seq !== aiSeq) return;
       if (error) {
@@ -256,7 +262,7 @@ async function renderTry(id, query) {
       aiStatus.className = 'ai-status error';
       aiStatus.innerHTML =
         e.message === 'not_configured'
-          ? '<b>العرض على عارضة غير مفعّل بعد</b><small>تقدرين تشوفينها على المجسم 3D</small>'
+          ? '<b>العرض على عارضة غير مفعّل بعد</b>'
           : '<b>تعذر تجهيز العارضة الحين</b><small>حاولي مرة ثانية بعد شوي</small>';
     }
   }
@@ -280,7 +286,24 @@ async function renderTry(id, query) {
       studio = null;
     }
   };
-  viewer.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  const setView = (v) => {
+    view = v;
+    viewer.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === v));
+    requestAi();
+  };
+  viewer.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+  // Swipe sideways on the model to turn her around.
+  const aiView = document.getElementById('aiView');
+  let sx = null;
+  aiView.addEventListener('pointerdown', (e) => (sx = e.clientX));
+  aiView.addEventListener('pointerup', (e) => {
+    if (sx === null) return;
+    const dx = e.clientX - sx;
+    sx = null;
+    if (Math.abs(dx) < 40) return;
+    const i = VIEWS.indexOf(view);
+    setView(VIEWS[(i + (dx < 0 ? 1 : VIEWS.length - 1)) % VIEWS.length]);
+  });
   const carousel = document.getElementById('carousel');
   if (carousel) {
     carousel.addEventListener('scroll', () => {
@@ -298,7 +321,7 @@ async function renderTry(id, query) {
     document.getElementById('wv').textContent = `${state.weight} كغ`;
     const rec = recommendSize(state.height, state.weight);
     document.getElementById('sizePill').innerHTML = `المقاس المقترح <b>${rec.size}</b> · طول <b>${rec.inches}</b> إنش`;
-    localStorage.setItem('abaya-prefs', JSON.stringify({ height: state.height, weight: state.weight, skin: state.skin, heelId: state.heelId }));
+    localStorage.setItem('abaya-prefs', JSON.stringify({ height: state.height, weight: state.weight, skin2: state.skin, heelId: state.heelId }));
     lastState.params = {
       height: state.height,
       weight: state.weight,
@@ -350,11 +373,25 @@ async function renderTry(id, query) {
       app.querySelectorAll('.tabpane').forEach((p) => p.classList.toggle('active', p.dataset.pane === t.dataset.tab));
     }),
   );
-  document.getElementById('rot').addEventListener('click', (e) => {
+  document.getElementById('rot')?.addEventListener('click', (e) => {
     state.rotate = !state.rotate;
     if (mode !== '3d') setMode('3d');
     studio.setAutoRotate(state.rotate);
     e.currentTarget.classList.toggle('active', state.rotate);
+  });
+  const copyCode = async () => {
+    if (!design.code) return;
+    try {
+      await navigator.clipboard.writeText(design.code);
+    } catch {}
+  };
+  document.getElementById('codeBtn')?.addEventListener('click', async () => {
+    await copyCode();
+    toast(`تم نسخ الكود ${design.code}`);
+  });
+  document.getElementById('order').addEventListener('click', () => {
+    copyCode();
+    if (design.code) toast(`أرسلي الكود ${design.code} في الرسائل (نسخناه لك)`);
   });
   document.getElementById('share').addEventListener('click', async () => {
     const q = new URLSearchParams({ h: state.height, w: state.weight, sh: state.sheila ? 1 : 0, heel: state.heelId });
@@ -402,7 +439,7 @@ async function renderAdmin() {
           .map(
             (d) => `<div class="admin-item">
           <div class="thumb" style="--c:${safeColor(d.color)}">${adminThumb(d) ? `<img src="${esc(adminThumb(d))}" alt="">` : silhouette(d)}</div>
-          <div class="meta"><b>${esc(d.name)}</b><span>${d.price != null ? esc(d.price) + ' ر.ع' : 'بدون سعر'} · ${esc(LABELS.fit[d.fit] || '')} ${d.published ? '' : '· <em>مخفي</em>'}</span></div>
+          <div class="meta"><b>${d.code ? `<span class="code">${esc(d.code)}</span> ` : ''}${esc(d.name)}</b><span>${d.price != null ? esc(d.price) + ' ر.ع' : 'بدون سعر'} · ${esc(LABELS.fit[d.fit] || '')} ${d.published ? '' : '· <em>مخفي</em>'}</span></div>
           <div class="row"><button class="btn small" data-edit="${esc(d.id)}">تعديل</button><button class="btn small danger" data-del="${esc(d.id)}">حذف</button></div>
         </div>`,
           )
@@ -482,8 +519,16 @@ function openEditor(d) {
             <div class="upload-box"><b>📷 صور العباية</b><span>ارفع صورة أو أكثر، والبرنامج يطلع اللون والقماش والأكمام بنفسه</span></div>
           </label>
           <div class="photo-strip" id="strip"></div>
+          <label class="upload small">
+            <input name="back" type="file" accept="image/*">
+            <div class="upload-box"><b>صورة ظهر العباية (اختياري)</b><span>عشان يطلع الخلف بتفاصيله الصحيحة لما تلفّ العارضة</span></div>
+          </label>
+          <div class="photo-strip" id="backStrip">${safeUrl(d.back_photo) ? `<img src="${esc(safeUrl(d.back_photo))}" alt="">` : ''}</div>
           <p class="auto-note" id="autoNote"></p>
-          <label class="input"><span>اسم التصميم</span><input name="name" required value="${esc(d.name)}"></label>
+          <div class="two">
+            <label class="input"><span>اسم التصميم</span><input name="name" required value="${esc(d.name)}"></label>
+            <label class="input"><span>الكود</span><input name="code" placeholder="تلقائي" value="${esc(d.code || '')}" maxlength="20"></label>
+          </div>
           <div class="two">
             <label class="input"><span>السعر (ر.ع)</span><input name="price" type="number" step="0.5" min="0" inputmode="decimal" value="${esc(d.price ?? '')}"></label>
             <label class="input"><span>الطول</span><select name="length">${opts(LABELS.length, d.length || 'ankle')}</select></label>
@@ -516,7 +561,13 @@ function openEditor(d) {
   const preview = new Studio(sheet.querySelector('#preview'), { compact: true });
   preview.setAutoRotate(true);
   // New uploads waiting to be saved.
-  const pending = { photos: null, body: null, sleeve: undefined };
+  const pending = { photos: null, body: null, sleeve: undefined, back: null };
+  form.back.addEventListener('change', async () => {
+    const file = form.back.files[0];
+    if (!file) return;
+    pending.back = await shrink(await loadFileImage(file));
+    sheet.querySelector('#backStrip').innerHTML = `<img src="${esc(URL.createObjectURL(pending.back))}" alt="">`;
+  });
   const local = { photos: null, body: null, sleeve: undefined };
   const showStrip = (urls) => {
     strip.innerHTML = urls.map((u) => `<img src="${esc(safeUrl(u))}" alt="">`).join('');
@@ -536,6 +587,7 @@ function openEditor(d) {
       fit: f.get('fit'),
       sleeve: f.get('sleeve'),
       length: f.get('length'),
+      ...(String(f.get('code') || '').trim() ? { code: String(f.get('code')).trim().toUpperCase() } : {}),
       sheer_sleeves: f.get('sheer_sleeves') === 'on',
       published: f.get('published') === 'on',
     };
@@ -549,7 +601,7 @@ function openEditor(d) {
   };
   const syncPreview = () => {
     const v = read();
-    preview.update({ height: 165, weight: 60, design: { ...v, ...fabricUrls() }, heel: HEELS[1].heel, length: v.length, sheila: true, skin: SKIN_TONES.sand });
+    preview.update({ height: 165, weight: 60, design: { ...v, ...fabricUrls() }, heel: HEELS[1].heel, length: v.length, sheila: true, skin: SKIN_TONES.ivory });
   };
   form.addEventListener('input', (e) => {
     if (e.target.name !== 'photos') syncPreview();
@@ -602,6 +654,7 @@ function openEditor(d) {
     try {
       const v = read();
       if (pending.photos) v.photos = await Promise.all(pending.photos.map(upload));
+      if (pending.back) v.back_photo = await upload(pending.back);
       if (form.clear_fabric.checked) {
         v.image_url = null;
         v.sleeve_url = null;
@@ -616,7 +669,7 @@ function openEditor(d) {
       if (res.error) throw res.error;
       // Prepare the gallery cover (model photo) in the background.
       if (v.published && (pending.photos || !d.cover_url)) {
-        sb.functions.invoke('tryon', { body: { design_id: res.data.id, height: 160, weight: 60, heel: 'black7', sheila: true } }).then(() => renderAdmin());
+        sb.functions.invoke('tryon', { body: { design_id: res.data.id, height: 160, weight: 60, heel: 'black7', sheila: true, skin: 'fair' } }).then(() => renderAdmin());
         toast('تم الحفظ، والعارضة تتجهز خلال دقيقة');
       } else toast('تم الحفظ');
       close();
