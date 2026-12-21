@@ -1,8 +1,10 @@
-// Prepares everything a customer can look at for one abaya, once, right after the designer saves it:
-// the model photo for every body x heels x view, and (if 360 is on) the turning video for every body x heels.
-// Runs in the background in rounds of ~2 minutes and chains itself until all is ready.
-// Safe to call any time: a lock lets only one round run, and finished work is never paid for again.
+// Prepares everything a customer can look at, once, right after the designer saves an abaya:
+// the model photo for every body x heels x view and, if 360 is on, the turning video for every body x heels.
+// Called every minute by pg_cron (no body: every unfinished abaya) and by the site (one abaya).
+// Each call works for up to ~2 minutes, then the next call carries on. A lock lets only one run per
+// abaya at a time, and anything already made is never paid for again.
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { cachedLook, DESIGN_FIELDS, makeLook, normalize, video } from '../_shared/looks.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -12,87 +14,102 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
-// Keep in step with LOOK_WEIGHTS / HEELS in src/main.js. Weight 62 = the default (cover) body.
+// Keep in step with lookWeight / HEELS in src/main.js. Weight 62 = the default (cover) body.
 const WEIGHTS = [62, 52, 85];
-const HEELS = ['black7', 'none', 'nude7', 'black10', 'gold10'];
+const HEEL_IDS = ['black7', 'none', 'nude7', 'black10', 'gold10'];
 const VIEWS = ['front', 'side', 'back'];
-const LOOKS = VIEWS.flatMap((view) => WEIGHTS.flatMap((weight) => HEELS.map((heel) => ({ weight, heel, view }))));
-const MAX_ROUNDS = 30;
+const LOOKS = VIEWS.flatMap((view) =>
+  WEIGHTS.flatMap((weight) => HEEL_IDS.map((heel) => normalize({ height: 160, weight, heel, view, sheila: true, skin: 'fair' }))),
+);
+const BUDGET = 120_000;
 
-const URL_ = Deno.env.get('SUPABASE_URL')!;
-const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-const sb = createClient(URL_, SERVICE);
-const call = async (fn: string, body: unknown) => {
-  const r = await fetch(`${URL_}/functions/v1/${fn}`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${SERVICE}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  return r.json().catch(() => ({}));
-};
+const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+const KEY = Deno.env.get('FASHN_API_KEY') || '';
 
-async function round(id: string, n: number) {
-  const t0 = Date.now();
-  const { data: d } = await sb.from('designs').select('id, published, spin360, photos').eq('id', id).maybeSingle();
+async function prepare(id: string, t0: number) {
+  const { data: d } = await sb.from('designs').select(DESIGN_FIELDS).eq('id', id).maybeSingle();
   if (!d || !d.published || !(d.photos || []).length) return;
 
-  const queue = [...LOOKS];
-  let img = 0;
-  let vid = 0;
-  const failed: string[] = [];
+  const urls = new Map<number, string>();
+  const missing: number[] = [];
+  for (let i = 0; i < LOOKS.length; i++) {
+    const u = await cachedLook(sb, d, LOOKS[i]).catch(() => null);
+    if (u) urls.set(i, u);
+    else missing.push(i);
+  }
+  // Make what is missing, a few at a time, while there is time left in this run.
   const worker = async () => {
-    while (queue.length && Date.now() - t0 < 75_000) {
-      const look = queue.shift()!;
-      const r = await call('tryon', { design_id: id, height: 160, sheila: true, skin: 'fair', ...look });
-      if (!r.url) {
-        failed.push(`${look.weight}-${look.heel}-${look.view}`);
-        continue;
-      }
-      img++;
-      if (d.spin360 && look.view === 'front') {
-        const t = await call('turntable', { design_id: id, src: r.url });
-        if (t.status === 'ready') vid++;
+    while (missing.length && Date.now() - t0 < BUDGET - 60_000) {
+      const i = missing.shift()!;
+      try {
+        urls.set(i, await makeLook(sb, d, LOOKS[i], KEY, BUDGET - (Date.now() - t0)));
+      } catch (e) {
+        console.error('look failed', i, String(e));
       }
     }
   };
   await Promise.all([worker(), worker(), worker(), worker()]);
 
-  const vidTotal = d.spin360 ? WEIGHTS.length * HEELS.length : 0;
+  let vid = 0;
+  let vidTotal = 0;
+  if (d.spin360) {
+    for (let i = 0; i < LOOKS.length; i++) {
+      if (LOOKS[i].view !== 'front') continue;
+      vidTotal++;
+      const src = urls.get(i);
+      if (!src) continue;
+      const v = await video(sb, d, src, KEY, true).catch(() => ({ status: 'failed' }));
+      if (v.status === 'ready') vid++;
+    }
+  }
+  const img = urls.size;
   const complete = img === LOOKS.length && vid === vidTotal;
   await sb
     .from('designs')
     .update({ prep: { img, imgTotal: LOOKS.length, vid, vidTotal, complete, at: new Date().toISOString() }, prep_lock: null })
     .eq('id', id);
-  if (!complete && n < MAX_ROUNDS) {
-    // Give running videos a moment, then the next round picks up where this one stopped.
-    if (!queue.length) await new Promise((r) => setTimeout(r, 20_000));
-    await call('prepare', { design_id: id, round: n + 1 });
-  }
+}
+
+async function claim(id: string) {
+  const now = new Date();
+  const { data } = await sb
+    .from('designs')
+    .update({ prep_lock: new Date(now.getTime() + BUDGET + 30_000).toISOString() })
+    .eq('id', id)
+    .or(`prep_lock.is.null,prep_lock.lt."${now.toISOString()}"`)
+    .select('id');
+  return !!data?.length;
 }
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
-  let body: { design_id?: string; round?: number };
-  try {
-    body = await req.json();
-  } catch {
-    return json({ error: 'bad_request' }, 400);
+  if (!KEY) return json({ error: 'not_configured' }, 503);
+  const body = await req.json().catch(() => ({}));
+  const t0 = Date.now();
+
+  let ids: string[];
+  if (body.design_id) ids = [String(body.design_id)];
+  else {
+    const { data } = await sb.from('designs').select('id, prep').eq('published', true).not('photos', 'is', null);
+    ids = (data || []).filter((x) => !x.prep?.complete).map((x) => x.id);
   }
-  const id = String(body.design_id || '');
-  const n = req.headers.get('Authorization') === `Bearer ${SERVICE}` ? Number(body.round) || 0 : 0;
-  const { data: d } = await sb.from('designs').select('prep').eq('id', id).maybeSingle();
-  if (!d) return json({ error: 'not_found' }, 404);
-  if (d.prep?.complete) return json({ status: 'complete', prep: d.prep });
-  // One round at a time.
-  const now = new Date();
-  const { data: claimed } = await sb
-    .from('designs')
-    .update({ prep_lock: new Date(now.getTime() + 160_000).toISOString() })
-    .eq('id', id)
-    .or(`prep_lock.is.null,prep_lock.lt."${now.toISOString()}"`)
-    .select('id');
-  if (!claimed?.length) return json({ status: 'running', prep: d.prep });
+  const { data: rows } = await sb.from('designs').select('id, prep').in('id', ids.length ? ids : ['00000000-0000-0000-0000-000000000000']);
+  const todo: string[] = [];
+  for (const r of rows || []) if (!r.prep?.complete && (await claim(r.id))) todo.push(r.id);
+  if (!todo.length) return json({ status: ids.length ? 'running_or_complete' : 'nothing_to_do' });
+
   // @ts-ignore EdgeRuntime is provided by Supabase
-  EdgeRuntime.waitUntil(round(id, n).catch(() => sb.from('designs').update({ prep_lock: null }).eq('id', id)));
-  return json({ status: 'started', prep: d.prep });
+  EdgeRuntime.waitUntil(
+    Promise.all(
+      todo.slice(0, 2).map((id) =>
+        prepare(id, t0).catch(async (e) => {
+          console.error('prepare failed', id, String(e));
+          await sb.from('designs').update({ prep_lock: null }).eq('id', id);
+        }),
+      ),
+    ),
+  );
+  // Release claims beyond the two handled in this run.
+  for (const id of todo.slice(2)) await sb.from('designs').update({ prep_lock: null }).eq('id', id);
+  return json({ status: 'started', ids: todo.slice(0, 2) });
 });
