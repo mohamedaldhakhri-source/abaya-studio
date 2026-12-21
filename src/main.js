@@ -28,6 +28,13 @@ const HEELS = [
   { id: 'gold10', name: 'ذهبي عالي', heel: { color: '#c9a45c', heel_cm: 10 } },
 ];
 
+// Ready-made looks, prepared for every design right after upload (keep in step with supabase/functions/prepare).
+const LOOK_HEELS = ['black7', 'nude7', 'gold10'];
+const lookWeight = (w) => (w < 55 ? 52 : w < 75 ? 62 : 85);
+const LOOKS = [62, 52, 85].flatMap((weight) => LOOK_HEELS.map((heel) => ({ height: 160, weight, heel, sheila: true, skin: 'fair', view: 'front' })));
+// The 360° turning video is switched off for now (cost); the button shows as "soon".
+const SPIN_ENABLED = false;
+
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const safeColor = (c, fb = '#111111') => (/^#[0-9a-f]{3,8}$/i.test(c || '') ? c : fb);
@@ -166,6 +173,13 @@ async function renderTry(id, query) {
 
 
   const photos = (design.photos || []).map(safeUrl).filter(Boolean);
+  // On the AI model, customers pick among the ready-made looks so everything shows at once.
+  const heelChoices = photos.length ? HEELS.filter((h) => LOOK_HEELS.includes(h.id)) : HEELS;
+  if (photos.length) {
+    if (!LOOK_HEELS.includes(state.heelId)) state.heelId = 'black7';
+    state.skin = SKIN_TONES.ivory;
+    state.sheila = true;
+  }
   app.innerHTML = `
     <section class="tryon">
       <div class="viewer" id="viewer">
@@ -174,7 +188,7 @@ async function renderTry(id, query) {
           ${photos.length ? '' : '<button class="icon-btn" id="rot" title="دوران">⟳</button>'}
           <button class="icon-btn" id="share" title="مشاركة">⇪</button>
         </div>
-        ${photos.length ? '<div class="spin-badge">360°</div>' : ''}
+        ${photos.length ? `<button class="spin-badge ${SPIN_ENABLED ? '' : 'soon'}" id="spinBadge" type="button">360°${SPIN_ENABLED ? '' : ' <small>قريبًا</small>'}</button>` : ''}
         <div class="ai-view" id="aiView"><img id="aiImg" alt="" draggable="false" ${coverOf(design) ? `src="${esc(coverOf(design))}"` : ''}><video id="spin" muted playsinline loop preload="auto"></video><div class="ai-status" id="aiStatus"></div>
           <p class="spin-note" id="spinNote"></p><p class="swipe-hint">‹ اسحبي لتلفّي العارضة ›</p></div>
         <div class="stage3d" id="stage3d"></div>
@@ -198,22 +212,22 @@ async function renderTry(id, query) {
         <div class="tabpane active" data-pane="body">
           <label class="range"><span>الطول <b id="hv"></b></span><input type="range" id="h" min="140" max="190" step="1"></label>
           <label class="range"><span>الوزن <b id="wv"></b></span><input type="range" id="w" min="40" max="130" step="1"></label>
-          <div class="field-label">لون بشرة العارضة</div>
+          ${photos.length ? '' : `<div class="field-label">لون بشرة العارضة</div>
           <div class="swatches" id="skins">${Object.values(SKIN_TONES)
             .map((c) => `<button class="sw ${c === state.skin ? 'active' : ''}" data-skin="${c}" style="--c:${c}"></button>`)
-            .join('')}</div>
+            .join('')}</div>`}
         </div>
 
         <div class="tabpane" data-pane="look">
           <div class="field-label">الكعب في العرض</div>
           <div class="heels">
-            ${HEELS.map(
+            ${heelChoices.map(
               (h) => `<button class="heel-card ${h.id === state.heelId ? 'active' : ''}" data-heel="${h.id}">
                 <div class="heel-img ${h.heel ? '' : 'none'}">${h.heel ? silhouette({ kind: 'heels', color: h.heel.color, accent: '#c9a45c' }) : '—'}</div>
                 <span>${h.name}</span>${h.heel ? `<small>${h.heel.heel_cm} سم</small>` : ''}</button>`,
             ).join('')}
           </div>
-          <label class="toggle"><input type="checkbox" id="sheila" ${state.sheila ? 'checked' : ''}><span></span>الشيلة</label>
+          ${photos.length ? '' : `<label class="toggle"><input type="checkbox" id="sheila" ${state.sheila ? 'checked' : ''}><span></span>الشيلة</label>`}
         </div>
       </div>
     </section>`;
@@ -226,7 +240,7 @@ async function renderTry(id, query) {
   const aiStatus = document.getElementById('aiStatus');
   let aiSeq = 0;
   let aiTimer = 0;
-  const aiKey = () => [state.height, state.weight, state.heelId, state.sheila, state.skin].join('|');
+  const aiKey = () => [lookWeight(state.weight), state.heelId].join('|');
   let aiShown = '';
   const spin = document.getElementById('spin');
   const spinNote = document.getElementById('spinNote');
@@ -246,7 +260,7 @@ async function renderTry(id, query) {
     aiStatus.innerHTML = '<span class="spinner"></span><b>نجهّز العارضة بمقاسك…</b><small>أول مرة تاخذ حوالي ٣٠ ثانية</small>';
     try {
       const { data, error } = await sb.functions.invoke('tryon', {
-        body: { design_id: design.id, height: state.height, weight: state.weight, heel: state.heelId, sheila: state.sheila, view: 'front', skin: SKIN_KEYS[state.skin] || 'fair' },
+        body: { design_id: design.id, height: 160, weight: lookWeight(state.weight), heel: state.heelId, sheila: true, view: 'front', skin: 'fair' },
       });
       if (seq !== aiSeq) return;
       if (error) {
@@ -265,7 +279,7 @@ async function renderTry(id, query) {
       aiShown = key;
       aiStatus.className = 'ai-status';
       aiStatus.innerHTML = '';
-      loadSpin(data.url, seq, 0);
+      if (SPIN_ENABLED) loadSpin(data.url, seq, 0);
     } catch (e) {
       if (seq !== aiSeq) return;
       aiStatus.className = 'ai-status error';
@@ -291,12 +305,13 @@ async function renderTry(id, query) {
         const k = spin.videoWidth && aiImg.naturalWidth ? (spin.videoHeight / spin.videoWidth) / (aiImg.naturalHeight / aiImg.naturalWidth) : 1;
         spin.style.transform = k > 1.02 ? `scale(${k.toFixed(3)})` : '';
         spin.currentTime = 0;
+        spin.playbackRate = spin.duration && spin.duration < 7 ? 0.5 : 1;
         viewer.classList.add('spinning');
         spin.play().catch(() => {});
         return;
       }
       if (data?.status === 'processing' && tries < 40) {
-        note('نجهّز لفّة الـ٣٦٠ لهذا المقاس… تاخذ ٢ إلى ٤ دقايق أول مرة');
+        note('نجهّز لفّة الـ٣٦٠… لحظات');
         setTimeout(() => loadSpin(src, seq, tries + 1), 15000);
         return;
       }
@@ -351,6 +366,7 @@ async function renderTry(id, query) {
       viewer.querySelectorAll('.dots i').forEach((dot, k) => dot.classList.toggle('on', k === i));
     });
   }
+  document.getElementById('spinBadge')?.addEventListener('click', () => !SPIN_ENABLED && toast('عرض الـ٣٦٠ قريبًا'));
   const hIn = document.getElementById('h');
   const wIn = document.getElementById('w');
   hIn.value = state.height;
@@ -403,7 +419,7 @@ async function renderTry(id, query) {
       schedule();
     }),
   );
-  document.getElementById('sheila').addEventListener('change', (e) => {
+  document.getElementById('sheila')?.addEventListener('change', (e) => {
     state.sheila = e.target.checked;
     schedule();
   });
@@ -458,6 +474,19 @@ async function renderTry(id, query) {
   );
   setMode(mode);
   refresh();
+}
+
+// Make the model photo of every ready-made look right after upload (1 FASHN credit each),
+// so customers see each heels / body change at once. The first look is the gallery cover.
+async function prepareLooks(id) {
+  const queue = [...LOOKS];
+  const worker = async () => {
+    while (queue.length) {
+      const look = queue.shift();
+      await sb.functions.invoke('tryon', { body: { design_id: id, ...look } }).catch(() => {});
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
 }
 
 // ---------------- Admin ----------------
@@ -709,11 +738,8 @@ function openEditor(d) {
       if (res.error) throw res.error;
       // Prepare the gallery cover (model photo) in the background.
       if (v.published && (pending.photos || !d.cover_url)) {
-        sb.functions
-          .invoke('tryon', { body: { design_id: res.data.id, height: 160, weight: 60, heel: 'black7', sheila: true, skin: 'fair' } })
-          .then(({ data: t }) => t?.url && sb.functions.invoke('turntable', { body: { design_id: res.data.id, src: t.url } }))
-          .then(() => renderAdmin());
-        toast('تم الحفظ، والعارضة تتجهز خلال دقيقة');
+        prepareLooks(res.data.id).then(() => renderAdmin());
+        toast('تم الحفظ، وصور العارضة تتجهز خلال دقيقتين');
       } else toast('تم الحفظ');
       close();
       renderAdmin();

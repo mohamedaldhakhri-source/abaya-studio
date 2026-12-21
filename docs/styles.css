@@ -347,3 +347,6 @@ button.code.big { font-size: 13px; padding: 4px 10px; margin-bottom: 6px; cursor
 .swipe-hint { display: none; }
 .viewer.spinning .swipe-hint { display: block; }
 .ai-view { overflow: hidden; }
+.spin-badge { border: 0; cursor: pointer; }
+.spin-badge.soon { background: rgba(255, 255, 255, 0.85); color: var(--navy); box-shadow: 0 4px 14px rgba(2, 54, 139, 0.12); }
+.spin-badge small { font-family: 'Tajawal', sans-serif; font-size: 11px; opacity: 0.7; }
