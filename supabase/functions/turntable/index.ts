@@ -1,5 +1,5 @@
 // 360° turntable video for one look: the model in a front try-on image (made by `tryon`)
-// turns around in place. One video per look (design + size + height + heels + sheila + skin),
+// turns around in place. One video per look (design + body + heels), made once by `prepare`,
 // cached in the `tryon` bucket and in public.turntables. Each call moves the job forward:
 // start -> check -> store. Safe to call from any page view.
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -12,8 +12,6 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
-// New videos allowed per 24 hours across the whole site (cost guard: ~6 credits each).
-const DAILY_LIMIT = 40;
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -78,12 +76,8 @@ Deno.serve(async (req) => {
     return json({ status: 'processing' });
   }
 
-  // Cost guard (the designer's default look is always allowed).
-  if (src !== d.cover_url) {
-    const since = new Date(Date.now() - 86_400_000).toISOString();
-    const { count } = await sb.from('turntables').select('src', { count: 'exact', head: true }).gte('created_at', since);
-    if ((count ?? 0) >= DAILY_LIMIT) return json({ status: 'limit' });
-  }
+  // Only the server's own preparation (service key) starts videos; customers only see ready ones.
+  if (req.headers.get('Authorization') !== `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`) return json({ status: 'not_ready' });
 
   // Claim first so two visitors don't start two videos for the same look.
   const { error: claimErr } = await sb.from('turntables').insert({ src, design_id: d.id, job: 'starting' });
@@ -98,8 +92,8 @@ Deno.serve(async (req) => {
         image: src,
         end_image: src,
         prompt: 'The model slowly turns around in place a full 360 degrees, showing the abaya from every side, then faces the camera again. Static camera.',
-        duration: 10,
-        resolution: src === d.cover_url ? '1080p' : '720p',
+        duration: 5, // played at half speed on the site; 3 credits at 720p
+        resolution: '720p',
       },
     }),
   });

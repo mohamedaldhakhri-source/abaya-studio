@@ -1,6 +1,8 @@
 // AI try-on: shows the designer's abaya photo worn by a model of the customer's build.
 // Uses FASHN product-to-model. Results are cached per design + body bucket in the `tryon` bucket,
 // so each combination is generated (and billed) only once.
+// Only the server's own preparation (`prepare`, service key) or the logged-in admin may generate;
+// customers only ever get images that are already made, so browsing never costs anything.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const cors = {
@@ -94,6 +96,14 @@ Deno.serve(async (req) => {
     await setCover();
     return json({ url: pub, cached: true });
   }
+
+  const auth = req.headers.get('Authorization') || '';
+  let trusted = auth === `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`;
+  if (!trusted && auth.startsWith('Bearer ')) {
+    const { data: u } = await sb.auth.getUser(auth.slice(7)).catch(() => ({ data: { user: null } }));
+    trusted = u?.user?.email === 'admin@abaya.app';
+  }
+  if (!trusted) return json({ not_ready: true });
 
   const shoes = HEELS[heel];
   const length =

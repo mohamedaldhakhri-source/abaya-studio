@@ -361,3 +361,9 @@ button.code.big { font-size: 13px; padding: 4px 10px; margin-bottom: 6px; cursor
 .views button.active { background: var(--navygrad); color: #fff; font-weight: 700; }
 .viewer.spinning .views, .viewer.zoomed .views { display: none; }
 .viewer.spinning .swipe-hint { bottom: 62px; }
+/* size in the panel, view buttons at the top: nothing covers the abaya or the heels */
+.panel .size-pill { position: static; transform: none; display: inline-block; margin: 2px 0 12px; background: var(--navy-soft, rgba(2, 54, 139, 0.06)); border-color: rgba(2, 54, 139, 0.12); backdrop-filter: none; }
+.views { top: 60px; bottom: auto; }
+.viewer:not(:has(.mode-switch)) .views { top: 14px; }
+.admin-item .prep { display: block; font-size: 12px; color: var(--gold); margin-top: 3px; }
+.admin-item .prep.ok { color: #2e7d4f; }

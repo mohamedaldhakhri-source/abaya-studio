@@ -28,6 +28,12 @@ const HEELS = [
   { id: 'gold10', name: 'ذهبي عالي', heel: { color: '#c9a45c', heel_cm: 10 } },
 ];
 
+// Ready-made looks: the server prepares these for every abaya right after upload
+// (keep in step with supabase/functions/prepare). Customers only ever see prepared ones.
+const lookWeight = (w) => (w < 57 ? 52 : w < 74 ? 62 : 85);
+const LOOK = (state, extra) => ({ height: 160, weight: lookWeight(state.weight), heel: state.heelId, sheila: true, skin: 'fair', ...extra });
+const kickPrepare = (id) => sb.functions.invoke('prepare', { body: { design_id: id } }).catch(() => {});
+
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const safeColor = (c, fb = '#111111') => (/^#[0-9a-f]{3,8}$/i.test(c || '') ? c : fb);
@@ -166,6 +172,10 @@ async function renderTry(id, query) {
 
 
   const photos = (design.photos || []).map(safeUrl).filter(Boolean);
+  if (photos.length) {
+    state.skin = SKIN_TONES.ivory;
+    state.sheila = true;
+  }
   app.innerHTML = `
     <section class="tryon">
       <div class="viewer" id="viewer">
@@ -180,7 +190,6 @@ async function renderTry(id, query) {
           ${photos.length ? '<div class="views" id="views"><button class="active" data-pv="front">أمام</button><button data-pv="side">جنب</button><button data-pv="back">خلف</button></div>' : ''}
           <p class="spin-note" id="spinNote"></p><p class="swipe-hint">‹ اسحبي لتلفّي العارضة ›</p></div>
         <div class="stage3d" id="stage3d"></div>
-        <div class="size-pill" id="sizePill"></div>
       </div>
       <div class="panel">
         <div class="panel-handle"></div>
@@ -200,10 +209,11 @@ async function renderTry(id, query) {
         <div class="tabpane active" data-pane="body">
           <label class="range"><span>الطول <b id="hv"></b></span><input type="range" id="h" min="140" max="190" step="1"></label>
           <label class="range"><span>الوزن <b id="wv"></b></span><input type="range" id="w" min="40" max="130" step="1"></label>
-          <div class="field-label">لون بشرة العارضة</div>
+          <div class="size-pill" id="sizePill"></div>
+          ${photos.length ? '' : `<div class="field-label">لون بشرة العارضة</div>
           <div class="swatches" id="skins">${Object.values(SKIN_TONES)
             .map((c) => `<button class="sw ${c === state.skin ? 'active' : ''}" data-skin="${c}" style="--c:${c}"></button>`)
-            .join('')}</div>
+            .join('')}</div>`}
         </div>
 
         <div class="tabpane" data-pane="look">
@@ -215,7 +225,7 @@ async function renderTry(id, query) {
                 <span>${h.name}</span>${h.heel ? `<small>${h.heel.heel_cm} سم</small>` : ''}</button>`,
             ).join('')}
           </div>
-          <label class="toggle"><input type="checkbox" id="sheila" ${state.sheila ? 'checked' : ''}><span></span>الشيلة</label>
+          ${photos.length ? '' : `<label class="toggle"><input type="checkbox" id="sheila" ${state.sheila ? 'checked' : ''}><span></span>الشيلة</label>`}
         </div>
       </div>
     </section>`;
@@ -228,7 +238,7 @@ async function renderTry(id, query) {
   const aiStatus = document.getElementById('aiStatus');
   let aiSeq = 0;
   let aiTimer = 0;
-  const aiKey = () => [state.height, state.weight, state.heelId, state.sheila, state.skin].join('|');
+  const aiKey = () => [lookWeight(state.weight), state.heelId].join('|');
   let aiShown = '';
   const spin = document.getElementById('spin');
   const spinNote = document.getElementById('spinNote');
@@ -251,9 +261,18 @@ async function renderTry(id, query) {
     aiStatus.innerHTML = '<span class="spinner"></span><b>نجهّز العارضة بمقاسك…</b><small>أول مرة تاخذ حوالي ٣٠ ثانية</small>';
     try {
       const { data, error } = await sb.functions.invoke('tryon', {
-        body: { design_id: design.id, height: state.height, weight: state.weight, heel: state.heelId, sheila: state.sheila, view: 'front', skin: SKIN_KEYS[state.skin] || 'fair' },
+        body: { design_id: design.id, ...LOOK(state, { view: 'front' }) },
       });
       if (seq !== aiSeq) return;
+      if (data?.not_ready) {
+        // A brand-new abaya still being prepared: nudge the server and check again shortly.
+        kickPrepare(design.id);
+        aiStatus.className = 'ai-status loading';
+        aiStatus.innerHTML = '<span class="spinner"></span><b>العباية الجديدة قيد التجهيز…</b><small>تكون جاهزة خلال دقايق</small>';
+        aiShown = '';
+        setTimeout(() => seq === aiSeq && requestAi(), 20000);
+        return;
+      }
       if (error) {
         let code = '';
         try {
@@ -273,6 +292,7 @@ async function renderTry(id, query) {
       aiStatus.className = 'ai-status';
       aiStatus.innerHTML = '';
       if (design.spin360) loadSpin(data.url, seq, 0);
+      preload(seq);
     } catch (e) {
       if (seq !== aiSeq) return;
       aiStatus.className = 'ai-status error';
@@ -303,8 +323,9 @@ async function renderTry(id, query) {
     aiStatus.innerHTML = `<span class="spinner"></span><b>${v === 'side' ? 'نلفّ العارضة على الجنب…' : 'نلفّ العارضة للخلف…'}</b><small>أول مرة تاخذ حوالي ٣٠ ثانية</small>`;
     try {
       const { data, error } = await sb.functions.invoke('tryon', {
-        body: { design_id: design.id, height: state.height, weight: state.weight, heel: state.heelId, sheila: state.sheila, view: v, skin: SKIN_KEYS[state.skin] || 'fair' },
+        body: { design_id: design.id, ...LOOK(state, { view: v }) },
       });
+      if (data?.not_ready) kickPrepare(design.id);
       if (error || !data?.url) throw new Error('failed');
       await new Promise((res, rej) => {
         aiImg.onload = res;
@@ -320,10 +341,28 @@ async function renderTry(id, query) {
       aiStatus.className = 'ai-status';
       setPv('front');
       aiImg.src = frontUrl;
-      toast('تعذر تجهيز الصورة الحين، حاولي بعد شوي');
+      toast('هذي الصورة قيد التجهيز، تكون جاهزة خلال دقايق');
     }
   }
   viewer.querySelectorAll('[data-pv]').forEach((b) => b.addEventListener('click', () => showView(b.dataset.pv)));
+  // Fetch the other ready-made photos of this abaya in the background, so every switch is instant.
+  const warmed = new Set();
+  const warm = (url) => {
+    if (!url || warmed.has(url)) return;
+    warmed.add(url);
+    const im = new Image();
+    im.src = safeUrl(url);
+  };
+  async function preload(seq) {
+    const jobs = [];
+    for (const view of ['side', 'back']) jobs.push({ heel: state.heelId, view });
+    for (const h of HEELS) if (h.id !== state.heelId) jobs.push({ heel: h.id, view: 'front' });
+    for (const j of jobs) {
+      if (seq !== aiSeq) return;
+      const { data } = await sb.functions.invoke('tryon', { body: { design_id: design.id, ...LOOK(state, j) } }).catch(() => ({}));
+      if (data?.url) warm(data.url);
+    }
+  }
   const applyShow = () => {
     viewer.classList.toggle('spinning', spinReady && !showPhoto);
     if (spinReady && !showPhoto) spin.play().catch(() => {});
@@ -353,11 +392,13 @@ async function renderTry(id, query) {
         const k = spin.videoWidth && aiImg.naturalWidth ? (spin.videoHeight / spin.videoWidth) / (aiImg.naturalHeight / aiImg.naturalWidth) : 1;
         spin.style.transform = k > 1.02 ? `scale(${k.toFixed(3)})` : '';
         spin.currentTime = 0;
+        spin.playbackRate = spin.duration && spin.duration < 7 ? 0.5 : 1;
         spinReady = true;
         applyShow();
         return;
       }
-      if (data?.status === 'processing' && tries < 40) {
+      if (data?.status === 'not_ready') kickPrepare(design.id);
+      if ((data?.status === 'processing' || data?.status === 'not_ready') && tries < 40) {
         note('نجهّز لفّة الـ٣٦٠ لهذا المقاس… تاخذ ٢ إلى ٤ دقايق أول مرة');
         setTimeout(() => loadSpin(src, seq, tries + 1), 15000);
         return;
@@ -558,7 +599,7 @@ async function renderTry(id, query) {
       schedule();
     }),
   );
-  document.getElementById('sheila').addEventListener('change', (e) => {
+  document.getElementById('sheila')?.addEventListener('change', (e) => {
     state.sheila = e.target.checked;
     schedule();
   });
@@ -623,6 +664,10 @@ async function renderAdmin() {
   if (!session || session.user.email !== ADMIN_EMAIL) return renderLogin();
 
   await loadDesigns();
+  // Resume any preparation that stopped (e.g. the browser closed), and refresh the progress.
+  const unfinished = designs.filter((d) => d.published && d.photos?.length && !d.prep?.complete);
+  unfinished.forEach((d) => kickPrepare(d.id));
+  if (unfinished.length) setTimeout(() => location.hash.startsWith('#/admin') && !document.querySelector('.sheet') && renderAdmin(), 30000);
   app.innerHTML = `
     <section class="admin">
       <div class="admin-head">
@@ -634,7 +679,7 @@ async function renderAdmin() {
           .map(
             (d) => `<div class="admin-item">
           <div class="thumb" style="--c:${safeColor(d.color)}">${adminThumb(d) ? `<img src="${esc(adminThumb(d))}" alt="">` : silhouette(d)}</div>
-          <div class="meta"><b>${d.code ? `<span class="code">${esc(d.code)}</span> ` : ''}${esc(d.name)}</b><span>${d.price != null ? esc(d.price) + ' ر.ع' : 'بدون سعر'} · ${esc(LABELS.fit[d.fit] || '')} ${d.published ? '' : '· <em>مخفي</em>'}</span></div>
+          <div class="meta"><b>${d.code ? `<span class="code">${esc(d.code)}</span> ` : ''}${esc(d.name)}</b><span>${d.price != null ? esc(d.price) + ' ر.ع' : 'بدون سعر'} · ${esc(LABELS.fit[d.fit] || '')} ${d.published ? '' : '· <em>مخفي</em>'}</span>${d.published && d.photos?.length ? `<span class="prep ${d.prep?.complete ? 'ok' : ''}">${d.prep?.complete ? 'جاهزة للعرض ✓' : `قيد التجهيز${d.prep ? ` · ${d.prep.img}/${d.prep.imgTotal} صورة${d.prep.vidTotal ? ` · ${d.prep.vid}/${d.prep.vidTotal} فيديو` : ''}` : '…'}`}</span>` : ''}</div>
           <div class="row"><button class="btn small" data-edit="${esc(d.id)}">تعديل</button><button class="btn small danger" data-del="${esc(d.id)}">حذف</button></div>
         </div>`,
           )
@@ -860,17 +905,18 @@ function openEditor(d) {
         if (pending.sleeve !== undefined) v.sleeve_url = pending.sleeve ? await upload(pending.sleeve) : null;
       }
       if (pending.photos) v.cover_url = null;
+      // New photos or 360 turned on: everything gets prepared again (once) on the server.
+      if (pending.photos || isNew || v.spin360 !== !!d.spin360) {
+        v.prep = null;
+        v.prep_lock = null;
+      }
       const res = isNew
         ? await sb.from('designs').insert(v).select('id').single()
         : await sb.from('designs').update(v).eq('id', d.id).select('id').single();
       if (res.error) throw res.error;
-      // Prepare the gallery cover (model photo) in the background.
-      if (v.published && (pending.photos || !d.cover_url || (v.spin360 && !d.spin360))) {
-        sb.functions
-          .invoke('tryon', { body: { design_id: res.data.id, height: 160, weight: 60, heel: 'black7', sheila: true, skin: 'fair' } })
-          .then(({ data: t }) => v.spin360 && t?.url && sb.functions.invoke('turntable', { body: { design_id: res.data.id, src: t.url } }))
-          .then(() => renderAdmin());
-        toast('تم الحفظ، والعارضة تتجهز خلال دقيقة');
+      if (v.published && !v.prep) {
+        kickPrepare(res.data.id);
+        toast('تم الحفظ، والنظام يجهز كل صور العارضة الحين (حوالي ١٠ دقايق)');
       } else toast('تم الحفظ');
       close();
       renderAdmin();
