@@ -177,6 +177,7 @@ async function renderTry(id, query) {
         </div>
         ${photos.length && design.spin360 ? '<div class="mode-switch"><button class="active" data-show="spin">360°</button><button data-show="photo">صورة</button></div>' : ''}
         <div class="ai-view" id="aiView"><div class="zoomer" id="zoomer"><img id="aiImg" alt="" draggable="false" ${coverOf(design) ? `src="${esc(coverOf(design))}"` : ''}><video id="spin" muted playsinline loop preload="auto"></video></div><div class="ai-status" id="aiStatus"></div>
+          ${photos.length ? '<div class="views" id="views"><button class="active" data-pv="front">أمام</button><button data-pv="side">جنب</button><button data-pv="back">خلف</button></div>' : ''}
           <p class="spin-note" id="spinNote"></p><p class="swipe-hint">‹ اسحبي لتلفّي العارضة ›</p></div>
         <div class="stage3d" id="stage3d"></div>
         <div class="size-pill" id="sizePill"></div>
@@ -241,6 +242,7 @@ async function renderTry(id, query) {
     const seq = ++aiSeq;
     const key = aiKey();
     spinReady = false;
+    pvSeq++;
     viewer.classList.remove('spinning');
     spin.pause();
     resetZoom();
@@ -266,6 +268,8 @@ async function renderTry(id, query) {
       });
       if (seq !== aiSeq) return;
       aiShown = key;
+      frontUrl = safeUrl(data.url);
+      setPv('front');
       aiStatus.className = 'ai-status';
       aiStatus.innerHTML = '';
       if (design.spin360) loadSpin(data.url, seq, 0);
@@ -281,6 +285,45 @@ async function renderTry(id, query) {
   // The designer chooses per abaya whether it has the 360° view; customers can switch to the photo.
   let showPhoto = false;
   let spinReady = false;
+  // Photo views: front, side and back of the same look (each made once, then cached).
+  let frontUrl = '';
+  let pvSeq = 0;
+  const setPv = (v) => viewer.querySelectorAll('[data-pv]').forEach((b) => b.classList.toggle('active', b.dataset.pv === v));
+  async function showView(v) {
+    if (!frontUrl) return;
+    setPv(v);
+    const seq = ++pvSeq;
+    resetZoom();
+    if (v === 'front') {
+      aiImg.src = frontUrl;
+      aiStatus.className = 'ai-status';
+      return;
+    }
+    aiStatus.className = 'ai-status loading';
+    aiStatus.innerHTML = `<span class="spinner"></span><b>${v === 'side' ? 'نلفّ العارضة على الجنب…' : 'نلفّ العارضة للخلف…'}</b><small>أول مرة تاخذ حوالي ٣٠ ثانية</small>`;
+    try {
+      const { data, error } = await sb.functions.invoke('tryon', {
+        body: { design_id: design.id, height: state.height, weight: state.weight, heel: state.heelId, sheila: state.sheila, view: v, skin: SKIN_KEYS[state.skin] || 'fair' },
+      });
+      if (error || !data?.url) throw new Error('failed');
+      await new Promise((res, rej) => {
+        aiImg.onload = res;
+        aiImg.onerror = rej;
+        if (seq === pvSeq) aiImg.src = safeUrl(data.url);
+        else res();
+      });
+      if (seq !== pvSeq) return;
+      aiStatus.className = 'ai-status';
+      aiStatus.innerHTML = '';
+    } catch {
+      if (seq !== pvSeq) return;
+      aiStatus.className = 'ai-status';
+      setPv('front');
+      aiImg.src = frontUrl;
+      toast('تعذر تجهيز الصورة الحين، حاولي بعد شوي');
+    }
+  }
+  viewer.querySelectorAll('[data-pv]').forEach((b) => b.addEventListener('click', () => showView(b.dataset.pv)));
   const applyShow = () => {
     viewer.classList.toggle('spinning', spinReady && !showPhoto);
     if (spinReady && !showPhoto) spin.play().catch(() => {});

@@ -355,3 +355,9 @@ button.code.big { font-size: 13px; padding: 4px 10px; margin-bottom: 6px; cursor
 .viewer.zoomed .ai-view { touch-action: none; }
 .viewer.zoomed .ai-view, .viewer.zoomed #spin { cursor: move; }
 .viewer.zoomed .swipe-hint, .viewer.zoomed .size-pill, .viewer.zoomed .spin-note { display: none !important; }
+/* photo views */
+.views { position: absolute; bottom: 62px; left: 50%; transform: translateX(-50%); z-index: 4; display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(8px); box-shadow: 0 6px 18px rgba(2, 54, 139, 0.12); }
+.views button { border: 0; background: transparent; padding: 6px 14px; border-radius: 999px; font: inherit; font-size: 13px; color: var(--muted); cursor: pointer; }
+.views button.active { background: var(--navygrad); color: #fff; font-weight: 700; }
+.viewer.spinning .views, .viewer.zoomed .views { display: none; }
+.viewer.spinning .swipe-hint { bottom: 62px; }
