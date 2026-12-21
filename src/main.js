@@ -13,7 +13,14 @@ const LABELS = {
   sleeve: { straight: 'مستقيم', wide: 'واسع', bell: 'جرس', butterfly: 'فراشة' },
   length: { floor: 'للأرض', ankle: 'للكاحل', midi: 'ميدي' },
 };
-const SWATCHES = ['#0d0d0f', '#1a2238', '#0f3d33', '#4a1d2b', '#c8b49a', '#efe8dc', '#6e6259', '#2d2a32'];
+// Display-only heel styles for the mannequin (not products).
+const HEELS = [
+  { id: 'none', name: 'بدون كعب', heel: null },
+  { id: 'black7', name: 'أسود', heel: { color: '#111111', heel_cm: 7 } },
+  { id: 'nude7', name: 'نيود', heel: { color: '#d8b59a', heel_cm: 7 } },
+  { id: 'black10', name: 'أسود عالي', heel: { color: '#111111', heel_cm: 10 } },
+  { id: 'gold10', name: 'ذهبي عالي', heel: { color: '#c9a45c', heel_cm: 10 } },
+];
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -58,8 +65,8 @@ async function loadDesigns() {
     toast('تعذر تحميل التصاميم');
     return [];
   }
-  designs = data;
-  return data;
+  designs = data.filter((d) => d.kind === 'abaya');
+  return designs;
 }
 
 function teardown() {
@@ -82,9 +89,7 @@ async function renderHome() {
       <div class="hero-stats"><div><b>3D</b><span>معاينة حية</span></div><div><b>360°</b><span>دوران كامل</span></div><div><b>حسب</b><span>قياساتك</span></div></div>
     </section>
     <section id="collection" class="collection">
-      <div class="sec-head"><h2>المجموعة</h2>
-        <div class="chips" role="tablist"><button class="chip active" data-k="abaya">العبايات</button><button class="chip" data-k="heels">الكعوب</button></div>
-      </div>
+      <div class="sec-head"><h2>المجموعة</h2><span class="count" id="count"></span></div>
       <div class="grid" id="grid"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
     </section>`;
   app.querySelector('[data-scroll]').addEventListener('click', (e) => {
@@ -92,35 +97,29 @@ async function renderHome() {
     document.getElementById('collection').scrollIntoView({ behavior: 'smooth' });
   });
   await loadDesigns();
-  let kind = 'abaya';
   const draw = () => {
-    const list = designs.filter((d) => d.kind === kind && d.published);
+    const list = designs.filter((d) => d.published);
+    const count = document.getElementById('count');
+    if (count) count.textContent = `${list.length} تصميم`;
     const grid = document.getElementById('grid');
     if (!grid) return;
     grid.innerHTML = list.length
       ? list
           .map(
             (d, i) => `
-      <a class="card" href="${d.kind === 'abaya' ? '#/try/' + encodeURIComponent(d.id) : '#/try/' + encodeURIComponent((designs.find((x) => x.kind === 'abaya') || {}).id || '') + '?heel=' + encodeURIComponent(d.id)}" style="--i:${i}">
+      <a class="card" href="#/try/${encodeURIComponent(d.id)}" style="--i:${i}">
         <div class="card-media" style="--c:${safeColor(d.color)};--a:${safeColor(d.accent, '#c9a45c')}">
           ${safeUrl(d.image_url) ? `<img src="${esc(safeUrl(d.image_url))}" alt="" loading="lazy">` : silhouette(d)}
-          <span class="try-badge">${d.kind === 'abaya' ? 'جرّبيها 3D' : 'جرّبيه'}</span>
+          <span class="try-badge">جرّبيها 3D</span>
         </div>
         <div class="card-body"><h3>${esc(d.name)}</h3>
-          <p>${esc(d.kind === 'abaya' ? `${LABELS.fit[d.fit] || ''} · ${LABELS.pattern[d.pattern] || ''}` : `كعب ${d.heel_cm || 8} سم`)}</p>
+          <p>${esc(`${LABELS.fit[d.fit] || ''} · ${LABELS.pattern[d.pattern] || ''}`)}</p>
           ${d.price != null ? `<span class="price">${esc(d.price)} ر.ع</span>` : ''}</div>
       </a>`,
           )
           .join('')
       : '<p class="empty">لا توجد تصاميم بعد.</p>';
   };
-  app.querySelectorAll('.chip[data-k]').forEach((b) =>
-    b.addEventListener('click', () => {
-      app.querySelectorAll('.chip[data-k]').forEach((x) => x.classList.toggle('active', x === b));
-      kind = b.dataset.k;
-      draw();
-    }),
-  );
   draw();
 }
 
@@ -136,30 +135,21 @@ function readPrefs() {
 async function renderTry(id, query) {
   teardown();
   if (!designs.length) await loadDesigns();
-  const design = designs.find((d) => d.id === id) || designs.find((d) => d.kind === 'abaya');
+  const design = designs.find((d) => d.id === id) || designs[0];
   if (!design) {
     app.innerHTML = '<p class="empty">التصميم غير موجود. <a href="#/">العودة</a></p>';
     return;
   }
-  const heels = designs.filter((d) => d.kind === 'heels' && d.published);
   const prefs = readPrefs();
   const state = {
     height: +query.get('h') || prefs.height || 160,
     weight: +query.get('w') || prefs.weight || 60,
     skin: prefs.skin || SKIN_TONES.sand,
-    length: query.get('len') || 'ankle',
-    fit: query.get('fit') || design.fit,
-    sleeve: query.get('sl') || design.sleeve,
     sheila: query.get('sh') !== '0',
-    colorOverride: query.get('c') ? '#' + query.get('c').replace(/[^0-9a-f]/gi, '').slice(0, 6) : null,
-    heelId: query.has('heel') ? query.get('heel') : prefs.heelId ?? (heels[0] && heels[0].id),
+    heelId: HEELS.some((x) => x.id === query.get('heel')) ? query.get('heel') : HEELS.some((x) => x.id === prefs.heelId) ? prefs.heelId : 'black7',
     rotate: false,
   };
 
-  const chips = (name, map, current) =>
-    Object.entries(map)
-      .map(([k, v]) => `<button class="chip ${k === current ? 'active' : ''}" data-set="${name}" data-v="${k}">${v}</button>`)
-      .join('');
 
   app.innerHTML = `
     <section class="tryon">
@@ -179,7 +169,12 @@ async function renderTry(id, query) {
           ${design.price != null ? `<span class="price big">${esc(design.price)} ر.ع</span>` : ''}
         </div>
         ${design.description ? `<p class="desc">${esc(design.description)}</p>` : ''}
-        <div class="tabs"><button class="tab active" data-tab="body">القياسات</button><button class="tab" data-tab="style">التفصيل</button><button class="tab" data-tab="heels">الكعب</button></div>
+        <div class="spec">
+          <span>القَصّة: <b>${esc(LABELS.fit[design.fit] || '')}</b></span>
+          <span>الأكمام: <b>${esc(LABELS.sleeve[design.sleeve] || '')}</b></span>
+          <span>الطول: <b>${esc(LABELS.length[design.length] || LABELS.length.ankle)}</b></span>
+        </div>
+        <div class="tabs"><button class="tab active" data-tab="body">القياسات</button><button class="tab" data-tab="look">العرض</button></div>
 
         <div class="tabpane active" data-pane="body">
           <label class="range"><span>الطول <b id="hv"></b></span><input type="range" id="h" min="140" max="190" step="1"></label>
@@ -190,28 +185,16 @@ async function renderTry(id, query) {
             .join('')}</div>
         </div>
 
-        <div class="tabpane" data-pane="style">
-          <div class="field-label">الطول</div><div class="chips">${chips('length', LABELS.length, state.length)}</div>
-          <div class="field-label">القَصّة</div><div class="chips">${chips('fit', LABELS.fit, state.fit)}</div>
-          <div class="field-label">الأكمام</div><div class="chips">${chips('sleeve', LABELS.sleeve, state.sleeve)}</div>
-          <div class="field-label">اللون</div>
-          <div class="swatches" id="colors"><button class="sw orig ${!state.colorOverride ? 'active' : ''}" data-color="" style="--c:${safeColor(design.color)}" title="الأصلي"></button>${SWATCHES.map(
-            (c) => `<button class="sw ${c === state.colorOverride ? 'active' : ''}" data-color="${c}" style="--c:${c}"></button>`,
-          ).join('')}</div>
-          <label class="toggle"><input type="checkbox" id="sheila" ${state.sheila ? 'checked' : ''}><span></span>الشيلة</label>
-        </div>
-
-        <div class="tabpane" data-pane="heels">
+        <div class="tabpane" data-pane="look">
+          <div class="field-label">الكعب في العرض</div>
           <div class="heels">
-            <button class="heel-card ${!state.heelId ? 'active' : ''}" data-heel=""><div class="heel-img none">—</div><span>بدون كعب</span></button>
-            ${heels
-              .map(
-                (h) => `<button class="heel-card ${h.id === state.heelId ? 'active' : ''}" data-heel="${esc(h.id)}">
-                <div class="heel-img">${safeUrl(h.image_url) ? `<img src="${esc(safeUrl(h.image_url))}" alt="">` : silhouette(h)}</div>
-                <span>${esc(h.name)}</span><small>${esc(h.heel_cm || 8)} سم</small></button>`,
-              )
-              .join('')}
+            ${HEELS.map(
+              (h) => `<button class="heel-card ${h.id === state.heelId ? 'active' : ''}" data-heel="${h.id}">
+                <div class="heel-img ${h.heel ? '' : 'none'}">${h.heel ? silhouette({ kind: 'heels', color: h.heel.color, accent: '#c9a45c' }) : '—'}</div>
+                <span>${h.name}</span>${h.heel ? `<small>${h.heel.heel_cm} سم</small>` : ''}</button>`,
+            ).join('')}
           </div>
+          <label class="toggle"><input type="checkbox" id="sheila" ${state.sheila ? 'checked' : ''}><span></span>الشيلة</label>
         </div>
       </div>
     </section>`;
@@ -234,12 +217,11 @@ async function renderTry(id, query) {
       weight: state.weight,
       skin: state.skin,
       design,
-      heel: heels.find((h) => h.id === state.heelId) || null,
-      length: state.length,
-      fit: state.fit,
-      sleeve: state.sleeve,
+      heel: (HEELS.find((h) => h.id === state.heelId) || HEELS[0]).heel,
+      length: design.length || 'ankle',
+      fit: design.fit,
+      sleeve: design.sleeve,
       sheila: state.sheila,
-      colorOverride: state.colorOverride,
     });
   };
   let pending = 0;
@@ -263,23 +245,9 @@ async function renderTry(id, query) {
       schedule();
     }),
   );
-  app.querySelectorAll('[data-color]').forEach((b) =>
-    b.addEventListener('click', () => {
-      state.colorOverride = b.dataset.color || null;
-      app.querySelectorAll('[data-color]').forEach((x) => x.classList.toggle('active', x === b));
-      schedule();
-    }),
-  );
-  app.querySelectorAll('[data-set]').forEach((b) =>
-    b.addEventListener('click', () => {
-      state[b.dataset.set] = b.dataset.v;
-      app.querySelectorAll(`[data-set="${b.dataset.set}"]`).forEach((x) => x.classList.toggle('active', x === b));
-      schedule();
-    }),
-  );
   app.querySelectorAll('[data-heel]').forEach((b) =>
     b.addEventListener('click', () => {
-      state.heelId = b.dataset.heel || null;
+      state.heelId = b.dataset.heel;
       app.querySelectorAll('[data-heel]').forEach((x) => x.classList.toggle('active', x === b));
       schedule();
     }),
@@ -300,9 +268,7 @@ async function renderTry(id, query) {
     e.currentTarget.classList.toggle('active', state.rotate);
   });
   document.getElementById('share').addEventListener('click', async () => {
-    const q = new URLSearchParams({ h: state.height, w: state.weight, len: state.length, fit: state.fit, sl: state.sleeve, sh: state.sheila ? 1 : 0 });
-    if (state.colorOverride) q.set('c', state.colorOverride.slice(1));
-    q.set('heel', state.heelId || '');
+    const q = new URLSearchParams({ h: state.height, w: state.weight, sh: state.sheila ? 1 : 0, heel: state.heelId });
     const url = `${location.origin}${location.pathname}#/try/${design.id}?${q}`;
     try {
       if (navigator.share) await navigator.share({ title: design.name, url });
@@ -336,7 +302,7 @@ async function renderAdmin() {
           .map(
             (d) => `<div class="admin-item">
           <div class="thumb" style="--c:${safeColor(d.color)}">${safeUrl(d.image_url) ? `<img src="${esc(safeUrl(d.image_url))}" alt="">` : silhouette(d)}</div>
-          <div class="meta"><b>${esc(d.name)}</b><span>${d.kind === 'abaya' ? 'عباية' : 'كعب'} · ${d.price != null ? esc(d.price) + ' ر.ع' : '—'} ${d.published ? '' : '· <em>مخفي</em>'}</span></div>
+          <div class="meta"><b>${esc(d.name)}</b><span>${d.price != null ? esc(d.price) + ' ر.ع' : 'بدون سعر'} · ${esc(LABELS.fit[d.fit] || '')} ${d.published ? '' : '· <em>مخفي</em>'}</span></div>
           <div class="row"><button class="btn small" data-edit="${esc(d.id)}">تعديل</button><button class="btn small danger" data-del="${esc(d.id)}">حذف</button></div>
         </div>`,
           )
@@ -401,7 +367,7 @@ function renderLogin() {
 
 function openEditor(d) {
   const isNew = !d;
-  d = d || { kind: 'abaya', name: '', description: '', price: '', color: '#0d0d0f', accent: '#c9a45c', pattern: 'border', fit: 'flowing', sleeve: 'wide', heel_cm: 8, published: true };
+  d = d || { name: '', description: '', price: '', color: '#0d0d0f', accent: '#c9a45c', pattern: 'border', fit: 'flowing', sleeve: 'wide', length: 'ankle', published: true };
   const opts = (map, cur) => Object.entries(map).map(([k, v]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${v}</option>`).join('');
   const sheet = document.createElement('div');
   sheet.className = 'sheet-wrap';
@@ -411,23 +377,20 @@ function openEditor(d) {
       <div class="editor">
         <div class="preview" id="preview"></div>
         <form id="ed" class="form">
-          <label class="input"><span>النوع</span><select name="kind">${opts({ abaya: 'عباية', heels: 'كعب' }, d.kind)}</select></label>
           <label class="input"><span>الاسم</span><input name="name" required value="${esc(d.name)}"></label>
           <label class="input"><span>الوصف</span><textarea name="description" rows="2">${esc(d.description || '')}</textarea></label>
           <div class="two">
-            <label class="input"><span>السعر (ر.ع)</span><input name="price" type="number" step="0.5" inputmode="decimal" value="${esc(d.price ?? '')}"></label>
-            <label class="input heel-only"><span>ارتفاع الكعب (سم)</span><input name="heel_cm" type="number" min="2" max="14" value="${esc(d.heel_cm || 8)}"></label>
+            <label class="input"><span>السعر (ر.ع)</span><input name="price" type="number" step="0.5" min="0" inputmode="decimal" value="${esc(d.price ?? '')}"></label>
+            <label class="input"><span>الطول</span><select name="length">${opts(LABELS.length, d.length || 'ankle')}</select></label>
           </div>
           <div class="two">
             <label class="input"><span>اللون الأساسي</span><input name="color" type="color" value="${safeColor(d.color)}"></label>
             <label class="input"><span>لون التطريز</span><input name="accent" type="color" value="${safeColor(d.accent, '#c9a45c')}"></label>
           </div>
-          <div class="abaya-only">
-            <label class="input"><span>النقشة</span><select name="pattern">${opts(LABELS.pattern, d.pattern)}</select></label>
-            <div class="two">
-              <label class="input"><span>القَصّة</span><select name="fit">${opts(LABELS.fit, d.fit)}</select></label>
-              <label class="input"><span>الأكمام</span><select name="sleeve">${opts(LABELS.sleeve, d.sleeve)}</select></label>
-            </div>
+          <label class="input"><span>النقشة</span><select name="pattern">${opts(LABELS.pattern, d.pattern)}</select></label>
+          <div class="two">
+            <label class="input"><span>القَصّة</span><select name="fit">${opts(LABELS.fit, d.fit)}</select></label>
+            <label class="input"><span>الأكمام</span><select name="sleeve">${opts(LABELS.sleeve, d.sleeve)}</select></label>
           </div>
           <label class="input"><span>صورة القماش / التصميم (اختياري)</span><input name="image" type="file" accept="image/*"></label>
           ${d.image_url ? `<label class="toggle"><input type="checkbox" name="clear_image"><span></span>إزالة الصورة الحالية</label>` : ''}
@@ -445,7 +408,7 @@ function openEditor(d) {
   const read = () => {
     const f = new FormData(form);
     return {
-      kind: f.get('kind'),
+      kind: 'abaya',
       name: String(f.get('name')).trim(),
       description: String(f.get('description') || '').trim() || null,
       price: f.get('price') === '' ? null : Number(f.get('price')),
@@ -454,18 +417,15 @@ function openEditor(d) {
       pattern: f.get('pattern'),
       fit: f.get('fit'),
       sleeve: f.get('sleeve'),
-      heel_cm: Number(f.get('heel_cm')) || 8,
+      length: f.get('length'),
       published: f.get('published') === 'on',
     };
   };
   const syncPreview = () => {
     const v = read();
-    sheet.querySelectorAll('.heel-only').forEach((el) => (el.style.display = v.kind === 'heels' ? '' : 'none'));
-    sheet.querySelectorAll('.abaya-only').forEach((el) => (el.style.display = v.kind === 'abaya' ? '' : 'none'));
     const clear = form.clear_image && form.clear_image.checked;
     const image_url = localImage || (clear ? null : d.image_url);
-    const abaya = v.kind === 'abaya' ? { ...v, image_url } : designs.find((x) => x.kind === 'abaya') || { color: '#111', accent: '#c9a45c', pattern: 'plain' };
-    preview.update({ height: 165, weight: 60, design: abaya, heel: v.kind === 'heels' ? v : null, length: 'ankle', sheila: true, skin: SKIN_TONES.sand });
+    preview.update({ height: 165, weight: 60, design: { ...v, image_url }, heel: HEELS[1].heel, length: v.length, sheila: true, skin: SKIN_TONES.sand });
   };
   form.addEventListener('input', syncPreview);
   form.image.addEventListener('change', () => {

@@ -238,3 +238,7 @@ input[type='range']::-moz-range-thumb { width: 22px; height: 22px; border-radius
 
 .toast { position: fixed; bottom: calc(24px + var(--safe-b)); left: 50%; transform: translate(-50%, 30px); opacity: 0; z-index: 100; padding: 12px 20px; border-radius: 999px; background: var(--text); color: var(--bg); font-weight: 700; transition: all 0.35s; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+.count { color: var(--muted); font-size: 14px; }
+.spec { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.spec span { padding: 6px 12px; border-radius: 999px; background: rgba(212, 176, 106, 0.08); border: 1px solid rgba(212, 176, 106, 0.22); font-size: 13px; color: var(--muted); }
+.spec b { color: var(--text); font-weight: 500; }
