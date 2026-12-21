@@ -14,6 +14,8 @@ const LABELS = {
   sleeve: { straight: 'مستقيم', wide: 'واسع', bell: 'جرس', butterfly: 'فراشة' },
   length: { floor: 'للأرض', ankle: 'للكاحل', midi: 'ميدي' },
 };
+const IG_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="17.4" cy="6.6" r="1.2" fill="currentColor"/></svg>';
+
 // Display-only heel styles for the mannequin (not products).
 const HEELS = [
   { id: 'none', name: 'بدون كعب', heel: null },
@@ -84,16 +86,21 @@ async function renderHome() {
   app.innerHTML = `
     <section class="hero">
       <div class="hero-glow"></div>
-      <p class="eyebrow">مجموعة شتاء ٢٠٢٦</p>
+      <p class="eyebrow latin-eyebrow">Rain Collection · شتاء ٢٠٢٦</p>
       <h1>عباءتك،<br><span class="gold">على مقاسك تماماً</span></h1>
-      <p class="lead">اختاري التصميم، أدخلي طولك ووزنك، وشاهدي العباية على مجسم ثلاثي الأبعاد قبل أن تطلبيها.</p>
+      <p class="lead">اختاري العباية، أدخلي طولك ووزنك، وشوفيها على عارضة بمقاسك قبل لا تطلبينها.</p>
       <a href="#collection" class="btn primary" data-scroll>استكشفي المجموعة</a>
-      <div class="hero-stats"><div><b>3D</b><span>معاينة حية</span></div><div><b>360°</b><span>دوران كامل</span></div><div><b>حسب</b><span>قياساتك</span></div></div>
+      <div class="hero-stats"><div><b>✨</b><span>عارضة بمقاسك</span></div><div><b>صور</b><span>حقيقية</span></div><div><b>3D</b><span>دوران 360°</span></div></div>
     </section>
     <section id="collection" class="collection">
       <div class="sec-head"><h2>المجموعة</h2><span class="count" id="count"></span></div>
       <div class="grid" id="grid"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
-    </section>`;
+    </section>
+    <footer class="footer">
+      <div class="logo-mark big"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c-.4 0-.7.2-.9.5C9.6 5.4 5.5 10.9 5.5 14.6a6.5 6.5 0 0 0 13 0c0-3.7-4.1-9.2-5.6-11.6-.2-.3-.5-.5-.9-.5z" fill="currentColor"/><path d="M9.2 15.2a3 3 0 0 0 2.6 2.7" stroke="#1b1408" stroke-opacity=".45" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg></div>
+      <b class="latin">Rain Collection</b>
+      <a href="https://www.instagram.com/rain.collection1/" target="_blank" rel="noopener" class="btn ghost">${IG_ICON} rain.collection1</a>
+    </footer>`;
   app.querySelector('[data-scroll]').addEventListener('click', (e) => {
     e.preventDefault();
     document.getElementById('collection').scrollIntoView({ behavior: 'smooth' });
@@ -112,7 +119,7 @@ async function renderHome() {
       <a class="card" href="#/try/${encodeURIComponent(d.id)}" style="--i:${i}">
         <div class="card-media" style="--c:${safeColor(d.color)};--a:${safeColor(d.accent, '#c9a45c')}">
           ${coverOf(d) ? `<img src="${esc(coverOf(d))}" alt="" loading="lazy">` : silhouette(d)}
-          <span class="try-badge">جرّبيها 3D</span>
+          <span class="try-badge">جرّبيها عليكِ ✨</span>
         </div>
         <div class="card-body"><h3>${esc(d.name)}</h3>
           <p>${esc(`${LABELS.fit[d.fit] || ''} · ${LABELS.pattern[d.pattern] || ''}`)}</p>
@@ -183,6 +190,7 @@ async function renderTry(id, query) {
           <span>الأكمام: <b>${esc(LABELS.sleeve[design.sleeve] || '')}</b></span>
           <span>الطول: <b>${esc(LABELS.length[design.length] || LABELS.length.ankle)}</b></span>
         </div>
+        <a class="btn primary wide order-btn" id="order" href="https://ig.me/m/rain.collection1" target="_blank" rel="noopener">${IG_ICON} اطلبيها عبر إنستغرام</a>
         <div class="tabs"><button class="tab active" data-tab="body">القياسات</button><button class="tab" data-tab="look">العرض</button></div>
 
         <div class="tabpane active" data-pane="body">
@@ -429,7 +437,7 @@ function renderLogin() {
   app.innerHTML = `
     <section class="login">
       <form class="glass" id="loginForm">
-        <div class="logo-mark">ع</div>
+        <div class="logo-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c-.4 0-.7.2-.9.5C9.6 5.4 5.5 10.9 5.5 14.6a6.5 6.5 0 0 0 13 0c0-3.7-4.1-9.2-5.6-11.6-.2-.3-.5-.5-.9-.5z" fill="currentColor"/><path d="M9.2 15.2a3 3 0 0 0 2.6 2.7" stroke="#1b1408" stroke-opacity=".45" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg></div>
         <h2>دخول المصمم</h2>
         <label class="input"><span>اسم المستخدم</span><input name="user" autocomplete="username" value="admin" required></label>
         <label class="input"><span>كلمة المرور</span><input name="pass" type="password" autocomplete="current-password" required></label>

@@ -291,3 +291,16 @@ input[type='range']::-moz-range-thumb { width: 22px; height: 22px; border-radius
 .spinner { width: 42px; height: 42px; border-radius: 50%; border: 3px solid rgba(212, 176, 106, 0.2); border-top-color: var(--gold); animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .mode-switch button { padding: 7px 11px; }
+
+/* Rain Collection branding */
+.latin { font-family: 'Cormorant Garamond', 'El Messiri', serif; letter-spacing: 0.04em; font-weight: 600; }
+.brand b.latin { font-size: 21px; }
+.brand small { letter-spacing: 0.08em; font-size: 11px; }
+.logo-mark svg { width: 60%; height: 60%; }
+.top-actions { display: flex; gap: 8px; }
+.admin-link svg, .btn svg { width: 20px; height: 20px; }
+.latin-eyebrow { letter-spacing: 0.12em; }
+.order-btn { margin-top: 16px; }
+.footer { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 40px 20px calc(50px + var(--safe-b)); border-top: 1px solid var(--line); }
+.footer .logo-mark.big { width: 54px; height: 54px; border-radius: 18px; }
+.footer b.latin { font-size: 26px; }
