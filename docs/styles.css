@@ -346,3 +346,4 @@ button.code.big { font-size: 13px; padding: 4px 10px; margin-bottom: 6px; cursor
 .spin-note.on { display: block; }
 .swipe-hint { display: none; }
 .viewer.spinning .swipe-hint { display: block; }
+.ai-view { overflow: hidden; }

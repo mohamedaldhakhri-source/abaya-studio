@@ -287,6 +287,9 @@ async function renderTry(id, query) {
           if (seq !== aiSeq) return;
         }
         note('');
+        // Some videos come letterboxed (9:16 around the 2:3 photo): zoom in to hide the bars.
+        const k = spin.videoWidth && aiImg.naturalWidth ? (spin.videoHeight / spin.videoWidth) / (aiImg.naturalHeight / aiImg.naturalWidth) : 1;
+        spin.style.transform = k > 1.02 ? `scale(${k.toFixed(3)})` : '';
         spin.currentTime = 0;
         viewer.classList.add('spinning');
         spin.play().catch(() => {});
