@@ -173,9 +173,10 @@ async function renderTry(id, query) {
         <div class="viewer-tools">
           ${photos.length ? '' : '<button class="icon-btn" id="rot" title="دوران">⟳</button>'}
           <button class="icon-btn" id="share" title="مشاركة">⇪</button>
+          ${photos.length ? '<button class="icon-btn" id="zoomBtn" title="تقريب"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 21 21M10.5 7.5v6M7.5 10.5h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>' : ''}
         </div>
         ${photos.length && design.spin360 ? '<div class="mode-switch"><button class="active" data-show="spin">360°</button><button data-show="photo">صورة</button></div>' : ''}
-        <div class="ai-view" id="aiView"><img id="aiImg" alt="" draggable="false" ${coverOf(design) ? `src="${esc(coverOf(design))}"` : ''}><video id="spin" muted playsinline loop preload="auto"></video><div class="ai-status" id="aiStatus"></div>
+        <div class="ai-view" id="aiView"><div class="zoomer" id="zoomer"><img id="aiImg" alt="" draggable="false" ${coverOf(design) ? `src="${esc(coverOf(design))}"` : ''}><video id="spin" muted playsinline loop preload="auto"></video></div><div class="ai-status" id="aiStatus"></div>
           <p class="spin-note" id="spinNote"></p><p class="swipe-hint">‹ اسحبي لتلفّي العارضة ›</p></div>
         <div class="stage3d" id="stage3d"></div>
         <div class="size-pill" id="sizePill"></div>
@@ -242,6 +243,7 @@ async function renderTry(id, query) {
     spinReady = false;
     viewer.classList.remove('spinning');
     spin.pause();
+    resetZoom();
     note('');
     aiStatus.className = 'ai-status loading';
     aiStatus.innerHTML = '<span class="spinner"></span><b>نجهّز العارضة بمقاسك…</b><small>أول مرة تاخذ حوالي ٣٠ ثانية</small>';
@@ -368,6 +370,99 @@ async function renderTry(id, query) {
       viewer.querySelectorAll('.dots i').forEach((dot, k) => dot.classList.toggle('on', k === i));
     });
   }
+  // Zoom: double-tap, pinch, mouse wheel or the magnifier button; drag to look around while zoomed.
+  const zoomer = document.getElementById('zoomer');
+  const aiViewEl = document.getElementById('aiView');
+  const zoomBtn = document.getElementById('zoomBtn');
+  const z = { s: 1, x: 0, y: 0 };
+  const pts = new Map();
+  let pinch = null;
+  let pan = null;
+  let lastTap = 0;
+  const applyZoom = (animate) => {
+    const w = aiViewEl.clientWidth;
+    const h = aiViewEl.clientHeight;
+    z.s = Math.min(4, Math.max(1, z.s));
+    z.x = Math.min(0, Math.max(w - w * z.s, z.x));
+    z.y = Math.min(0, Math.max(h - h * z.s, z.y));
+    zoomer.style.transition = animate ? 'transform .25s ease' : 'none';
+    zoomer.style.transform = `translate(${z.x}px, ${z.y}px) scale(${z.s})`;
+    viewer.classList.toggle('zoomed', z.s > 1.01);
+    zoomBtn?.classList.toggle('active', z.s > 1.01);
+    if (z.s > 1.01) spin.pause();
+  };
+  const zoomAt = (px, py, s2, animate) => {
+    z.x = px - ((px - z.x) * s2) / z.s;
+    z.y = py - ((py - z.y) * s2) / z.s;
+    z.s = s2;
+    applyZoom(animate);
+  };
+  const resetZoom = () => {
+    z.s = 1;
+    z.x = z.y = 0;
+    applyZoom(true);
+    if (viewer.classList.contains('spinning')) spin.play().catch(() => {});
+  };
+  const local = (e) => {
+    const r = aiViewEl.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  };
+  zoomBtn?.addEventListener('click', () => (z.s > 1.01 ? resetZoom() : zoomAt(aiViewEl.clientWidth / 2, aiViewEl.clientHeight * 0.4, 2.5, true)));
+  aiViewEl.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const [px, py] = local(e);
+    const s2 = Math.min(4, Math.max(1, z.s * Math.exp(-e.deltaY * 0.002)));
+    if (s2 <= 1.01) return resetZoom();
+    zoomAt(px, py, s2, false);
+  }, { passive: false });
+  aiViewEl.addEventListener('pointerdown', (e) => {
+    pts.set(e.pointerId, local(e));
+    const now = Date.now();
+    if (pts.size === 1 && now - lastTap < 300) {
+      // double tap
+      e.stopPropagation();
+      lastTap = 0;
+      const [px, py] = local(e);
+      return z.s > 1.01 ? resetZoom() : zoomAt(px, py, 2.5, true);
+    }
+    lastTap = now;
+    if (pts.size === 2) {
+      const [a, b] = [...pts.values()];
+      pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), s: z.s };
+      pan = null;
+      e.stopPropagation();
+    } else if (z.s > 1.01) {
+      pan = { p: local(e), x: z.x, y: z.y };
+      e.stopPropagation();
+      aiViewEl.setPointerCapture(e.pointerId);
+    }
+  }, true);
+  aiViewEl.addEventListener('pointermove', (e) => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, local(e));
+    if (pinch && pts.size === 2) {
+      e.stopPropagation();
+      const [a, b] = [...pts.values()];
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      zoomAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.min(4, Math.max(1, (pinch.s * d) / pinch.d)), false);
+    } else if (pan) {
+      e.stopPropagation();
+      const [px, py] = local(e);
+      z.x = pan.x + px - pan.p[0];
+      z.y = pan.y + py - pan.p[1];
+      applyZoom(false);
+    }
+  }, true);
+  const upZoom = (e) => {
+    pts.delete(e.pointerId);
+    if (pts.size < 2 && pinch) {
+      pinch = null;
+      if (z.s <= 1.05) resetZoom();
+    }
+    if (!pts.size) pan = null;
+  };
+  aiViewEl.addEventListener('pointerup', upZoom, true);
+  aiViewEl.addEventListener('pointercancel', upZoom, true);
   const hIn = document.getElementById('h');
   const wIn = document.getElementById('w');
   hIn.value = state.height;

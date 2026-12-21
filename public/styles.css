@@ -349,3 +349,9 @@ button.code.big { font-size: 13px; padding: 4px 10px; margin-bottom: 6px; cursor
 .ai-view { overflow: hidden; }
 .spin-note.hide { display: none !important; }
 .spin-note.hide { display: none !important; }
+/* zoom */
+.zoomer { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
+.ai-view { touch-action: pan-y; }
+.viewer.zoomed .ai-view { touch-action: none; }
+.viewer.zoomed .ai-view, .viewer.zoomed #spin { cursor: move; }
+.viewer.zoomed .swipe-hint, .viewer.zoomed .size-pill, .viewer.zoomed .spin-note { display: none !important; }
