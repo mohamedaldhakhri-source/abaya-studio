@@ -336,3 +336,7 @@ input[type='range']::-moz-range-thumb { width: 22px; height: 22px; border-radius
 .upload.small .upload-box b { font-size: 15px; }
 .code { display: inline-block; font-family: 'Marcellus', serif; font-size: 11px; letter-spacing: 0.1em; color: var(--navy); background: rgba(2, 54, 139, 0.07); border: 1px solid var(--line); border-radius: 8px; padding: 2px 8px; margin-bottom: 4px; }
 button.code.big { font-size: 13px; padding: 4px 10px; margin-bottom: 6px; cursor: pointer; }
+#spin { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: none; touch-action: none; cursor: ew-resize; background: inherit; }
+.viewer.spinning #spin { display: block; }
+.viewer.spinning #aiImg { visibility: hidden; }
+.spin-btn { font-family: 'Marcellus', serif; }

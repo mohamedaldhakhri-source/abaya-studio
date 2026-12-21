@@ -174,8 +174,8 @@ async function renderTry(id, query) {
           ${photos.length ? '' : '<button class="icon-btn" id="rot" title="دوران">⟳</button>'}
           <button class="icon-btn" id="share" title="مشاركة">⇪</button>
         </div>
-        ${photos.length ? `<div class="mode-switch"><button class="active" data-view="front">أمام</button><button data-view="side">جنب</button><button data-view="back">خلف</button></div>` : ''}
-        <div class="ai-view" id="aiView"><img id="aiImg" alt="" draggable="false" ${coverOf(design) ? `src="${esc(coverOf(design))}"` : ''}><div class="ai-status" id="aiStatus"></div>
+        ${photos.length ? `<div class="mode-switch"><button data-view="360" class="spin-btn" hidden>360°</button><button class="active" data-view="front">أمام</button><button data-view="side">جنب</button><button data-view="back">خلف</button></div>` : ''}
+        <div class="ai-view" id="aiView"><img id="aiImg" alt="" draggable="false" ${coverOf(design) ? `src="${esc(coverOf(design))}"` : ''}><video id="spin" muted playsinline loop preload="auto"></video><div class="ai-status" id="aiStatus"></div>
           <p class="swipe-hint">‹ اسحبي لتلفّي العارضة ›</p></div>
         <div class="stage3d" id="stage3d"></div>
         <div class="size-pill" id="sizePill"></div>
@@ -286,21 +286,72 @@ async function renderTry(id, query) {
       studio = null;
     }
   };
+  const spin = document.getElementById('spin');
   const setView = (v) => {
     view = v;
     viewer.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === v));
+    viewer.classList.toggle('spinning', v === '360');
+    if (v === '360') {
+      aiSeq++;
+      aiStatus.className = 'ai-status';
+      spin.play().catch(() => {});
+      return;
+    }
+    spin.pause();
     requestAi();
   };
-  viewer.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+  // 360° video of the model turning, made once per design.
+  let spinPolls = 0;
+  let touched = false;
+  const loadSpin = async () => {
+    if (!photos.length) return;
+    try {
+      const { data } = await sb.functions.invoke('turntable', { body: { design_id: design.id } });
+      if (data?.status === 'ready' && safeUrl(data.url)) {
+        spin.src = safeUrl(data.url);
+        viewer.querySelector('.spin-btn').hidden = false;
+        if (!touched && view === 'front') setView('360');
+      } else if (data && data.status !== 'failed' && spinPolls++ < 12) setTimeout(loadSpin, 20000);
+    } catch {}
+  };
+  loadSpin();
+  // Drag across the video to turn the model by hand.
+  let drag = null;
+  spin.addEventListener('pointerdown', (e) => {
+    if (!spin.duration) return;
+    drag = { x: e.clientX, t: spin.currentTime };
+    spin.pause();
+    spin.setPointerCapture(e.pointerId);
+  });
+  spin.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const d = spin.duration;
+    const t = drag.t - ((e.clientX - drag.x) / spin.clientWidth) * d;
+    spin.currentTime = ((t % d) + d) % d;
+  });
+  const endDrag = () => {
+    if (!drag) return;
+    drag = null;
+    setTimeout(() => !drag && view === '360' && spin.play().catch(() => {}), 1500);
+  };
+  spin.addEventListener('pointerup', endDrag);
+  spin.addEventListener('pointercancel', endDrag);
+  viewer.querySelectorAll('[data-view]').forEach((b) =>
+    b.addEventListener('click', () => {
+      touched = true;
+      setView(b.dataset.view);
+    }),
+  );
   // Swipe sideways on the model to turn her around.
   const aiView = document.getElementById('aiView');
   let sx = null;
-  aiView.addEventListener('pointerdown', (e) => (sx = e.clientX));
+  aiView.addEventListener('pointerdown', (e) => (sx = view === '360' ? null : e.clientX));
   aiView.addEventListener('pointerup', (e) => {
     if (sx === null) return;
     const dx = e.clientX - sx;
     sx = null;
     if (Math.abs(dx) < 40) return;
+    touched = true;
     const i = VIEWS.indexOf(view);
     setView(VIEWS[(i + (dx < 0 ? 1 : VIEWS.length - 1)) % VIEWS.length]);
   });
@@ -411,6 +462,8 @@ async function renderTry(id, query) {
     el.addEventListener(el.tagName === 'INPUT' ? 'input' : 'click', () => {
       if (mode === 'photo') setMode('3d');
       else if (mode === 'ai') {
+        touched = true;
+        if (view === '360') return setView('front');
         clearTimeout(aiTimer);
         aiTimer = setTimeout(requestAi, 900);
       }
@@ -669,7 +722,10 @@ function openEditor(d) {
       if (res.error) throw res.error;
       // Prepare the gallery cover (model photo) in the background.
       if (v.published && (pending.photos || !d.cover_url)) {
-        sb.functions.invoke('tryon', { body: { design_id: res.data.id, height: 160, weight: 60, heel: 'black7', sheila: true, skin: 'fair' } }).then(() => renderAdmin());
+        sb.functions
+          .invoke('tryon', { body: { design_id: res.data.id, height: 160, weight: 60, heel: 'black7', sheila: true, skin: 'fair' } })
+          .then(() => sb.functions.invoke('turntable', { body: { design_id: res.data.id } }))
+          .then(() => renderAdmin());
         toast('تم الحفظ، والعارضة تتجهز خلال دقيقة');
       } else toast('تم الحفظ');
       close();
