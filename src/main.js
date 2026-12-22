@@ -288,6 +288,21 @@ async function renderTry(id, query) {
     spinNote.textContent = t;
     spinNote.classList.toggle('on', !!t);
   };
+  // Everything the server prepared for this abaya, by direct link: switching views is instant.
+  const READY = design.prep?.complete && design.prep?.urls ? { ...design.prep.urls } : null;
+  const READY_VIDEO = READY && design.spin360 && safeUrl(design.prep.video || '') ? safeUrl(design.prep.video) : '';
+  if (READY) {
+    // Download every view now, while the customer looks at the first one.
+    for (const u of Object.values(READY)) {
+      const im = new Image();
+      im.decoding = 'async';
+      im.src = safeUrl(u);
+    }
+    if (READY_VIDEO) {
+      spin.preload = 'auto';
+      spin.src = READY_VIDEO;
+    }
+  }
   // Each look (size, height, heels, sheila, skin) has its own model photo and its own 360° video.
   async function requestAi() {
     if (!aiImg || aiShown === aiKey()) return;
@@ -299,12 +314,14 @@ async function renderTry(id, query) {
     spin.pause();
     resetZoom();
     note('');
-    aiStatus.className = 'ai-status loading';
-    aiStatus.innerHTML = '<span class="spinner"></span><b>نجهّز العارضة بمقاسك…</b><small>أول مرة تاخذ حوالي ٣٠ ثانية</small>';
+    if (!READY) {
+      aiStatus.className = 'ai-status loading';
+      aiStatus.innerHTML = '<span class="spinner"></span><b>نجهّز العارضة…</b>';
+    }
     try {
-      const { data, error } = await sb.functions.invoke('tryon', {
-        body: { design_id: design.id, ...LOOK(state, { view: 'front' }) },
-      });
+      const { data, error } = READY
+        ? { data: { url: READY.front }, error: null }
+        : await sb.functions.invoke('tryon', { body: { design_id: design.id, ...LOOK(state, { view: 'front' }) } });
       if (seq !== aiSeq) return;
       if (data?.not_ready) {
         // A brand-new abaya still being prepared: nudge the server and check again shortly.
@@ -341,7 +358,7 @@ async function renderTry(id, query) {
       }
       aiStatus.className = 'ai-status';
       aiStatus.innerHTML = '';
-      preload(seq);
+      if (!READY) preload(seq);
     } catch (e) {
       if (seq !== aiSeq) return;
       aiStatus.className = 'ai-status error';
@@ -384,8 +401,12 @@ async function renderTry(id, query) {
       aiStatus.className = 'ai-status';
       return;
     }
-    aiStatus.className = 'ai-status loading';
-    aiStatus.innerHTML = `<span class="spinner"></span><b>${v === 'side' ? 'نلفّ العارضة على الجنب…' : 'نلفّ العارضة للخلف…'}</b><small>أول مرة تاخذ حوالي ٣٠ ثانية</small>`;
+    if (READY?.[v]) {
+      aiImg.src = safeUrl(READY[v]);
+      aiStatus.className = 'ai-status';
+      aiStatus.innerHTML = '';
+      return;
+    }
     try {
       const { data, error } = await sb.functions.invoke('tryon', {
         body: { design_id: design.id, ...LOOK(state, { view: v }) },
@@ -506,11 +527,13 @@ async function renderTry(id, query) {
   async function loadSpin(src, seq, tries) {
     if (seq !== aiSeq) return;
     try {
-      const { data } = await sb.functions.invoke('turntable', { body: { design_id: design.id, src } });
+      const { data } = READY_VIDEO
+        ? { data: { status: 'ready', url: READY_VIDEO } }
+        : await sb.functions.invoke('turntable', { body: { design_id: design.id, src } });
       if (seq !== aiSeq) return;
       if (data?.status === 'ready' && safeUrl(data.url)) {
-        if (spin.src !== safeUrl(data.url)) {
-          spin.src = safeUrl(data.url);
+        if (spin.src !== safeUrl(data.url)) spin.src = safeUrl(data.url);
+        if (spin.readyState < 2) {
           await new Promise((res) => spin.addEventListener('loadeddata', res, { once: true }));
           if (seq !== aiSeq) return;
         }

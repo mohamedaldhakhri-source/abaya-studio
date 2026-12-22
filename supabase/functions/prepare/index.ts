@@ -31,11 +31,11 @@ async function prepare(id: string, t0: number) {
   if (!d || !d.published || !(d.photos || []).length) return;
   const LOOKS = looksFor(d);
 
-  const urls = new Map<number, string>();
+  const urlsMap = new Map<number, string>();
   const missing: number[] = [];
   for (let i = 0; i < LOOKS.length; i++) {
     const u = await cachedLook(sb, d, LOOKS[i]).catch(() => null);
-    if (u) urls.set(i, u);
+    if (u) urlsMap.set(i, u);
     else missing.push(i);
   }
   // Make what is missing, a few at a time, while there is time left in this run.
@@ -43,7 +43,7 @@ async function prepare(id: string, t0: number) {
     while (missing.length && Date.now() - t0 < BUDGET - 60_000) {
       const i = missing.shift()!;
       try {
-        urls.set(i, await makeLook(sb, d, LOOKS[i], KEY, BUDGET - (Date.now() - t0)));
+        urlsMap.set(i, await makeLook(sb, d, LOOKS[i], KEY, BUDGET - (Date.now() - t0)));
       } catch (e) {
         console.error('look failed', i, String(e));
       }
@@ -53,21 +53,30 @@ async function prepare(id: string, t0: number) {
 
   let vid = 0;
   let vidTotal = 0;
+  let videoUrl: string | null = null;
   if (d.spin360) {
     vidTotal = 1;
-    const front = urls.get(LOOKS.findIndex((l) => l.view === 'front'));
+    const front = urlsMap.get(LOOKS.findIndex((l) => l.view === 'front'));
     if (front) {
       const v = await video(sb, d, front, KEY, true).catch(() => ({ status: 'failed' }));
-      if (v.status === 'ready') vid = 1;
+      if (v.status === 'ready') {
+        vid = 1;
+        videoUrl = (v as any).url || null;
+      }
     }
   }
-  const img = urls.size;
+  const img = urlsMap.size;
   const complete = img === LOOKS.length && vid === vidTotal;
   // Which looks are ready, so the site only offers those (weight-heel-view).
-  const ready = [...urls.keys()].sort((x, y) => x - y).map((i) => `${LOOKS[i].weight}-${LOOKS[i].heel}-${LOOKS[i].view}`);
+  const urlsByView = Object.fromEntries([...urlsMap.entries()].map(([i, u]) => [LOOKS[i].view, u]));
+  const ready = [...urlsMap.keys()].sort((x, y) => x - y).map((i) => `${LOOKS[i].weight}-${LOOKS[i].heel}-${LOOKS[i].view}`);
   await sb
     .from('designs')
-    .update({ prep: { img, imgTotal: LOOKS.length, vid, vidTotal, complete, ready, at: new Date().toISOString() }, prep_lock: null })
+    .update({
+      // urls/video: direct links, so the site shows every view and the 360 without asking the server.
+      prep: { img, imgTotal: LOOKS.length, vid, vidTotal, complete, ready, urls: urlsByView, video: videoUrl, at: new Date().toISOString() },
+      prep_lock: null,
+    })
     .eq('id', id);
 }
 
