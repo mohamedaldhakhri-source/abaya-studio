@@ -203,6 +203,9 @@ async function renderTry(id, query) {
 
 
   const photos = (design.photos || []).map(safeUrl).filter(Boolean);
+  // Abayas with photos are shown on one fixed model (160 cm, 60 kg, black 7 cm heels):
+  // the customer sees the abaya and its details, nothing to set.
+  if (photos.length) Object.assign(state, { height: 160, weight: 60, heelId: 'black7', sheila: true });
   if (photos.length) {
     state.skin = SKIN_TONES.ivory;
     state.sheila = true;
@@ -212,7 +215,7 @@ async function renderTry(id, query) {
   const isReady = (heel, view, w = state.weight) => !readySet || readySet.has(`${lookWeight(w)}-${heel}-${view}`);
   if (readySet && !isReady(state.heelId, 'front')) state.heelId = HEELS.find((h) => isReady(h.id, 'front'))?.id || state.heelId;
   app.innerHTML = `
-    <section class="tryon">
+    <section class="tryon${photos.length ? ' fixed-look' : ''}">
       <div class="viewer" id="viewer">
         <a href="#/" class="back" aria-label="رجوع">‹</a>
         <div class="viewer-tools">
@@ -443,7 +446,6 @@ async function renderTry(id, query) {
   async function preload(seq) {
     const jobs = [];
     for (const view of ['side', 'back']) jobs.push({ heel: state.heelId, view });
-    for (const h of HEELS) if (h.id !== state.heelId) jobs.push({ heel: h.id, view: 'front' });
     for (const j of jobs) {
       if (seq !== aiSeq) return;
       const { data } = await sb.functions.invoke('tryon', { body: { design_id: design.id, ...LOOK(state, j) } }).catch(() => ({}));
@@ -1186,7 +1188,7 @@ function openEditor(d) {
       if (res.error) throw res.error;
       if (v.published && !v.prep) {
         kickPrepare(res.data.id);
-        toast('تم الحفظ، والنظام يجهز كل صور العارضة الحين (حوالي ١٠ دقايق)');
+        toast('تم الحفظ، والنظام يجهز صور العارضة الحين (أمام وجنب وخلف، حوالي دقيقتين)');
       } else toast('تم الحفظ');
       close();
       renderAdmin();

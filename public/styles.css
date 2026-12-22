@@ -530,3 +530,6 @@ input[type='range']::-moz-range-track { height: 2px; background: var(--ink); }
 .viewer.no-turn .turn-arrow,.viewer.no-turn .turn-hint{display:none}
 .mode-switch button[hidden]{display:none!important}
 .mode-switch:not(:has(button:not([hidden]))){display:none}
+/* One fixed model for photo abayas: no body or heel settings for the customer. */
+.tryon.fixed-look .tabs,.tryon.fixed-look .tabpane{display:none!important}
+@media (max-width:899px){.tryon.fixed-look.sheet-down .panel{max-height:172px}}

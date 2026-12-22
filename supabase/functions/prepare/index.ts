@@ -14,9 +14,10 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
-// Keep in step with lookWeight / HEELS in src/main.js. Weight 62 = the default (cover) body.
-const WEIGHTS = [62, 52, 85];
-const HEEL_IDS = ['black7', 'none', 'nude7', 'black10', 'gold10'];
+// One fixed model per abaya (user's choice): 160 cm, 60 kg (weight bucket 62), black 7 cm heels.
+// Front, side and back = 3 photos (3 credits) per abaya.
+const WEIGHTS = [62];
+const HEEL_IDS = ['black7'];
 const VIEWS = ['front', 'side', 'back'];
 const LOOKS = VIEWS.flatMap((view) =>
   WEIGHTS.flatMap((weight) => HEEL_IDS.map((heel) => normalize({ height: 160, weight, heel, view, sheila: true, skin: 'fair' }))),
