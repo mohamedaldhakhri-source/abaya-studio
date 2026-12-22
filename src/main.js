@@ -32,6 +32,37 @@ const HEELS = [
 // (keep in step with supabase/functions/prepare). Customers only ever see prepared ones.
 const lookWeight = (w) => (w < 57 ? 52 : w < 74 ? 62 : 85);
 const LOOK = (state, extra) => ({ height: 160, weight: lookWeight(state.weight), heel: state.heelId, sheila: true, skin: 'fair', ...extra });
+// Visitor stats for the admin: one anonymous id per browser, the page and the design seen.
+// The server looks up country and region from the connection and never stores the IP.
+const visitorId = (() => {
+  try {
+    let id = localStorage.getItem('rain_vid');
+    if (!id) localStorage.setItem('rain_vid', (id = crypto.randomUUID()));
+    return id;
+  } catch {
+    return 'anon-' + Math.random().toString(36).slice(2);
+  }
+})();
+let lastTracked = '';
+function trackVisit(path) {
+  if (path.startsWith('/admin') || localStorage.getItem('rain_admin') === '1' || path === lastTracked) return;
+  lastTracked = path;
+  const design = path.startsWith('/try/') ? decodeURIComponent(path.slice(5)) : null;
+  const w = Math.min(screen.width, screen.height);
+  sb.functions
+    .invoke('track', {
+      body: {
+        sid: visitorId,
+        page: path,
+        design_id: design,
+        tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        device: w < 600 ? 'mobile' : w < 1000 ? 'tablet' : 'desktop',
+        ref: document.referrer ? new URL(document.referrer).hostname : null,
+      },
+    })
+    .catch(() => {});
+}
+
 const kickPrepare = (id) => sb.functions.invoke('prepare', { body: { design_id: id } }).catch(() => {});
 
 const esc = (s) =>
@@ -720,6 +751,7 @@ async function renderAdmin() {
   const { data } = await sb.auth.getSession();
   const session = data.session;
   if (!session || session.user.email !== ADMIN_EMAIL) return renderLogin();
+  try { localStorage.setItem('rain_admin', '1'); } catch {}
 
   await loadDesigns();
   // Resume any preparation that stopped (e.g. the browser closed), and refresh the progress.
@@ -729,9 +761,11 @@ async function renderAdmin() {
   app.innerHTML = `
     <section class="admin">
       <div class="admin-head">
-        <div><p class="eyebrow">لوحة التحكم</p><h2>التصاميم</h2></div>
+        <div><p class="eyebrow">لوحة التحكم</p><h2>RAIN Collection</h2></div>
         <div class="row"><button class="btn primary" id="new">+ تصميم جديد</button><button class="btn ghost" id="logout">خروج</button></div>
       </div>
+      <div class="stats" id="stats"><p class="muted">جاري تحميل إحصائيات الزوار…</p></div>
+      <h3 class="admin-sub">التصاميم</h3>
       <div class="admin-list">${
         designs
           .map(
@@ -744,8 +778,10 @@ async function renderAdmin() {
           .join('') || '<p class="empty">لا توجد تصاميم.</p>'
       }</div>
     </section>`;
+  loadStats(30);
   document.getElementById('logout').addEventListener('click', async () => {
     await sb.auth.signOut();
+    try { localStorage.removeItem('rain_admin'); } catch {}
     location.hash = '#/';
   });
   document.getElementById('new').addEventListener('click', () => openEditor(null));
@@ -764,6 +800,70 @@ async function renderAdmin() {
       renderAdmin();
     }),
   );
+}
+
+const regionName = (() => {
+  try {
+    const dn = new Intl.DisplayNames(['ar'], { type: 'region' });
+    return (code, fallback) => (code ? dn.of(code) || fallback : fallback) || 'غير معروف';
+  } catch {
+    return (code, fallback) => fallback || code || 'غير معروف';
+  }
+})();
+const flag = (cc) => (cc && /^[A-Z]{2}$/i.test(cc) ? String.fromCodePoint(...[...cc.toUpperCase()].map((c) => 0x1f1a5 + c.charCodeAt(0))) : '🌐');
+const num = (n) => Number(n || 0).toLocaleString('ar');
+
+async function loadStats(days) {
+  const box = document.getElementById('stats');
+  if (!box) return;
+  const { data: st, error } = await sb.rpc('visit_stats', { days });
+  if (!document.body.contains(box)) return;
+  if (error || !st) {
+    box.innerHTML = '<p class="muted">تعذر تحميل الإحصائيات.</p>';
+    return;
+  }
+  const bars = (rows, label) => {
+    const max = Math.max(1, ...rows.map((r) => r.n));
+    return rows.length
+      ? rows.map((r) => `<li><span class="lbl">${label(r)}</span><span class="bar"><i style="width:${Math.round((r.n / max) * 100)}%"></i></span><b>${num(r.n)}</b></li>`).join('')
+      : '<li class="muted">لا يوجد زوار بعد.</li>';
+  };
+  // Last 14 days, filling the days with no visits.
+  const byDay = Object.fromEntries((st.daily || []).map((r) => [r.d, r.n]));
+  const days14 = [...Array(14)].map((_, i) => {
+    const d = new Date(Date.now() + 4 * 3600e3 - (13 - i) * 86400e3).toISOString().slice(0, 10);
+    return { d, n: byDay[d] || 0 };
+  });
+  const dmax = Math.max(1, ...days14.map((r) => r.n));
+  const dev = st.devices || {};
+  const devTotal = Object.values(dev).reduce((a, b) => a + b, 0) || 1;
+  const pct = (k) => Math.round(((dev[k] || 0) / devTotal) * 100);
+  box.innerHTML = `
+    <div class="stats-head"><h3>الزوار</h3>
+      <div class="seg">${[7, 30, 90].map((d) => `<button data-days="${d}" class="${d === days ? 'active' : ''}">${num(d)} يوم</button>`).join('')}</div></div>
+    <div class="kpis">
+      <div><span>اليوم</span><b>${num(st.today)}</b></div>
+      <div><span>آخر ٧ أيام</span><b>${num(st.week)}</b></div>
+      <div><span>آخر ${num(days)} يوم</span><b>${num(st.period)}</b></div>
+      <div><span>مشاهدات الصفحات</span><b>${num(st.views)}</b></div>
+    </div>
+    <div class="spark" title="الزوار يومياً، آخر ١٤ يوم">${days14
+      .map((r) => `<i style="height:${Math.max(3, Math.round((r.n / dmax) * 100))}%" title="${r.d}: ${r.n}"></i>`)
+      .join('')}</div>
+    <div class="stat-grid">
+      <div><h4>الدول</h4><ul class="rank">${bars(st.countries || [], (r) => `${flag(r.code)} ${esc(regionName(r.code, r.name))}`)}</ul></div>
+      <div><h4>المناطق والمدن</h4><ul class="rank">${bars(st.regions || [], (r) => `${flag(r.code)} ${esc(r.region)}${r.city && r.city !== r.region ? ` <small>· ${esc(r.city)}</small>` : ''}`)}</ul></div>
+      <div><h4>أكثر العبايات مشاهدة</h4><ul class="rank">${bars(st.designs || [], (r) => {
+        const d = designs.find((x) => x.id === r.id);
+        return d ? `${d.code ? `<span class="code">${esc(d.code)}</span> ` : ''}${esc(d.name)}` : 'تصميم محذوف';
+      })}</ul></div>
+      <div><h4>الأجهزة</h4><ul class="rank">${bars(
+        [['mobile', 'جوال'], ['desktop', 'كمبيوتر'], ['tablet', 'تابلت']].map(([k, l]) => ({ k, l, n: dev[k] || 0 })).filter((r) => r.n),
+        (r) => `${r.l} <small>${pct(r.k)}%</small>`,
+      )}</ul></div>
+    </div>
+    <p class="muted small">الزائر يُحسب مرة وحدة مهما فتح صفحات. زياراتك أنت من هذا الجهاز ما تنحسب.</p>`;
+  box.querySelectorAll('[data-days]').forEach((b) => b.addEventListener('click', () => loadStats(+b.dataset.days)));
 }
 
 function renderLogin() {
@@ -994,6 +1094,7 @@ function route() {
   const query = new URLSearchParams(qs || '');
   document.body.dataset.page = path.split('/')[1] || 'home';
   window.scrollTo(0, 0);
+  trackVisit(path);
   if (path.startsWith('/try/')) return renderTry(decodeURIComponent(path.slice(5)), query);
   if (path.startsWith('/admin')) return renderAdmin();
   return renderHome();
