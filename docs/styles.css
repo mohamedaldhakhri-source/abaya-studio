@@ -373,3 +373,4 @@ button.code.big { font-size: 13px; padding: 4px 10px; margin-bottom: 6px; cursor
 .viewer.spinning .viewbar .views { display: flex; visibility: hidden; width: 0; padding: 0; overflow: hidden; }
 .viewer.zoomed .viewbar .views { display: flex; }
 .viewer:has(.viewbar) .ai-view { top: calc(env(safe-area-inset-top, 0px) + 64px); }
+.heel-card[hidden], .views button[hidden] { display: none !important; }

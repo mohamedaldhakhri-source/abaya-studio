@@ -176,6 +176,10 @@ async function renderTry(id, query) {
     state.skin = SKIN_TONES.ivory;
     state.sheila = true;
   }
+  // Offer only looks the server has already made (heels and views still being prepared stay hidden).
+  const readySet = photos.length && Array.isArray(design.prep?.ready) ? new Set(design.prep.ready) : null;
+  const isReady = (heel, view, w = state.weight) => !readySet || readySet.has(`${lookWeight(w)}-${heel}-${view}`);
+  if (readySet && !isReady(state.heelId, 'front')) state.heelId = HEELS.find((h) => isReady(h.id, 'front'))?.id || state.heelId;
   app.innerHTML = `
     <section class="tryon">
       <div class="viewer" id="viewer">
@@ -288,6 +292,7 @@ async function renderTry(id, query) {
       aiShown = key;
       frontUrl = safeUrl(data.url);
       setPv('front');
+      updateAvail();
       aiStatus.className = 'ai-status';
       aiStatus.innerHTML = '';
       if (design.spin360) loadSpin(data.url, seq, 0);
@@ -307,6 +312,11 @@ async function renderTry(id, query) {
   // Photo views: front, side and back of the same look (each made once, then cached).
   let frontUrl = '';
   let pvSeq = 0;
+  const updateAvail = () => {
+    if (!readySet) return;
+    app.querySelectorAll('[data-heel]').forEach((b) => (b.hidden = !isReady(b.dataset.heel, 'front')));
+    viewer.querySelectorAll('[data-pv]').forEach((b) => (b.hidden = b.dataset.pv !== 'front' && !isReady(state.heelId, b.dataset.pv)));
+  };
   const setPv = (v) => viewer.querySelectorAll('[data-pv]').forEach((b) => b.classList.toggle('active', b.dataset.pv === v));
   async function showView(v) {
     if (!frontUrl) return;
@@ -552,6 +562,14 @@ async function renderTry(id, query) {
   wIn.value = state.weight;
 
   const refresh = () => {
+    if (readySet && !isReady(state.heelId, 'front')) {
+      const h = HEELS.find((x) => isReady(x.id, 'front'));
+      if (h) {
+        state.heelId = h.id;
+        app.querySelectorAll('[data-heel]').forEach((x) => x.classList.toggle('active', x.dataset.heel === h.id));
+      }
+    }
+    updateAvail();
     document.getElementById('hv').textContent = `${state.height} سم`;
     document.getElementById('wv').textContent = `${state.weight} كغ`;
     const rec = recommendSize(state.height, state.weight);

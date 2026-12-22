@@ -64,9 +64,11 @@ async function prepare(id: string, t0: number) {
   }
   const img = urls.size;
   const complete = img === LOOKS.length && vid === vidTotal;
+  // Which looks are ready, so the site only offers those (weight-heel-view).
+  const ready = [...urls.keys()].sort((x, y) => x - y).map((i) => `${LOOKS[i].weight}-${LOOKS[i].heel}-${LOOKS[i].view}`);
   await sb
     .from('designs')
-    .update({ prep: { img, imgTotal: LOOKS.length, vid, vidTotal, complete, at: new Date().toISOString() }, prep_lock: null })
+    .update({ prep: { img, imgTotal: LOOKS.length, vid, vidTotal, complete, ready, at: new Date().toISOString() }, prep_lock: null })
     .eq('id', id);
 }
 
