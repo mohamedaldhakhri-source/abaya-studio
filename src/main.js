@@ -96,19 +96,19 @@ async function renderHome() {
   teardown();
   app.innerHTML = `
     <section class="hero">
-      <img class="hero-art" src="brand/rain-brand.jpg" alt="RAIN Collection · عبايات راين">
-      <p class="eyebrow latin-eyebrow">مجموعة شتاء ٢٠٢٦</p>
-      <h1>عباءتك،<br><span class="gold">على مقاسك تماماً</span></h1>
+      <img class="hero-logo" src="brand/logo-ink.png" alt="RAIN Collection" width="886" height="302">
+      <p class="eyebrow">عبايات راين</p>
+      <h1>عبايتك، على مقاسك</h1>
       <p class="lead">اختاري العباية، أدخلي طولك ووزنك، وشوفيها على عارضة بمقاسك قبل لا تطلبينها.</p>
       <a href="#collection" class="btn primary" data-scroll>استكشفي المجموعة</a>
-      <div class="hero-stats"><div><b>✨</b><span>عارضة بمقاسك</span></div><div><b>صور</b><span>واقعية</span></div><div><b>360°</b><span>أمام وجنب وخلف</span></div></div>
+      <div class="hero-stats"><div><b>عارضة</b><span>بمقاسك</span></div><div><b>أمام · جنب · خلف</b><span>بجودة عالية</span></div><div><b>طلب</b><span>عبر إنستغرام</span></div></div>
     </section>
     <section id="collection" class="collection">
       <div class="sec-head"><h2>المجموعة</h2><span class="count" id="count"></span></div>
       <div class="grid" id="grid"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
     </section>
     <footer class="footer">
-      <span class="wordmark"><span class="rain">RAIN</span><span class="coll">COLLECTION</span></span>
+      <img class="footer-logo" src="brand/logo-ink.png" alt="RAIN Collection" width="886" height="302">
       <span class="ar-sub">عبايات راين</span>
       <a href="https://www.instagram.com/rain.collection1/" target="_blank" rel="noopener" class="btn ghost">${IG_ICON} rain.collection1</a>
     </footer>`;
@@ -729,7 +729,7 @@ function renderLogin() {
   app.innerHTML = `
     <section class="login">
       <form class="glass" id="loginForm">
-        <img class="brand-img" src="brand/rain-brand.jpg" alt="">
+        <img class="brand-img" src="brand/logo-ink.png" alt="RAIN Collection">
         <h2>دخول المصمم</h2>
         <label class="input"><span>اسم المستخدم</span><input name="user" autocomplete="username" value="admin" required></label>
         <label class="input"><span>كلمة المرور</span><input name="pass" type="password" autocomplete="current-password" required></label>

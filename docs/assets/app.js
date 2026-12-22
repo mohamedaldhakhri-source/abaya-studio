@@ -4405,19 +4405,19 @@ void main() {
     ${n.pattern==="stripes"?`<path d="M70 230 L110 120 M90 240 L130 130 M110 244 L140 170" stroke="${t}" stroke-opacity=".4" stroke-width="3"/>`:""}
   </svg>`}async function ed(){let{data:n,error:e}=await ln.from("designs").select("*").order("created_at",{ascending:!1});return e?(si("\u062A\u0639\u0630\u0631 \u062A\u062D\u0645\u064A\u0644 \u0627\u0644\u062A\u0635\u0627\u0645\u064A\u0645"),[]):(ii=n.filter(t=>t.kind==="abaya"),ii)}function td(){an&&(an.dispose(),an=null)}async function Ww(){td(),Dt.innerHTML=`
     <section class="hero">
-      <img class="hero-art" src="brand/rain-brand.jpg" alt="RAIN Collection \xB7 \u0639\u0628\u0627\u064A\u0627\u062A \u0631\u0627\u064A\u0646">
-      <p class="eyebrow latin-eyebrow">\u0645\u062C\u0645\u0648\u0639\u0629 \u0634\u062A\u0627\u0621 \u0662\u0660\u0662\u0666</p>
-      <h1>\u0639\u0628\u0627\u0621\u062A\u0643\u060C<br><span class="gold">\u0639\u0644\u0649 \u0645\u0642\u0627\u0633\u0643 \u062A\u0645\u0627\u0645\u0627\u064B</span></h1>
+      <img class="hero-logo" src="brand/logo-ink.png" alt="RAIN Collection" width="886" height="302">
+      <p class="eyebrow">\u0639\u0628\u0627\u064A\u0627\u062A \u0631\u0627\u064A\u0646</p>
+      <h1>\u0639\u0628\u0627\u064A\u062A\u0643\u060C \u0639\u0644\u0649 \u0645\u0642\u0627\u0633\u0643</h1>
       <p class="lead">\u0627\u062E\u062A\u0627\u0631\u064A \u0627\u0644\u0639\u0628\u0627\u064A\u0629\u060C \u0623\u062F\u062E\u0644\u064A \u0637\u0648\u0644\u0643 \u0648\u0648\u0632\u0646\u0643\u060C \u0648\u0634\u0648\u0641\u064A\u0647\u0627 \u0639\u0644\u0649 \u0639\u0627\u0631\u0636\u0629 \u0628\u0645\u0642\u0627\u0633\u0643 \u0642\u0628\u0644 \u0644\u0627 \u062A\u0637\u0644\u0628\u064A\u0646\u0647\u0627.</p>
       <a href="#collection" class="btn primary" data-scroll>\u0627\u0633\u062A\u0643\u0634\u0641\u064A \u0627\u0644\u0645\u062C\u0645\u0648\u0639\u0629</a>
-      <div class="hero-stats"><div><b>\u2728</b><span>\u0639\u0627\u0631\u0636\u0629 \u0628\u0645\u0642\u0627\u0633\u0643</span></div><div><b>\u0635\u0648\u0631</b><span>\u0648\u0627\u0642\u0639\u064A\u0629</span></div><div><b>360\xB0</b><span>\u0623\u0645\u0627\u0645 \u0648\u062C\u0646\u0628 \u0648\u062E\u0644\u0641</span></div></div>
+      <div class="hero-stats"><div><b>\u0639\u0627\u0631\u0636\u0629</b><span>\u0628\u0645\u0642\u0627\u0633\u0643</span></div><div><b>\u0623\u0645\u0627\u0645 \xB7 \u062C\u0646\u0628 \xB7 \u062E\u0644\u0641</b><span>\u0628\u062C\u0648\u062F\u0629 \u0639\u0627\u0644\u064A\u0629</span></div><div><b>\u0637\u0644\u0628</b><span>\u0639\u0628\u0631 \u0625\u0646\u0633\u062A\u063A\u0631\u0627\u0645</span></div></div>
     </section>
     <section id="collection" class="collection">
       <div class="sec-head"><h2>\u0627\u0644\u0645\u062C\u0645\u0648\u0639\u0629</h2><span class="count" id="count"></span></div>
       <div class="grid" id="grid"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
     </section>
     <footer class="footer">
-      <span class="wordmark"><span class="rain">RAIN</span><span class="coll">COLLECTION</span></span>
+      <img class="footer-logo" src="brand/logo-ink.png" alt="RAIN Collection" width="886" height="302">
       <span class="ar-sub">\u0639\u0628\u0627\u064A\u0627\u062A \u0631\u0627\u064A\u0646</span>
       <a href="https://www.instagram.com/rain.collection1/" target="_blank" rel="noopener" class="btn ghost">${ng} rain.collection1</a>
     </footer>`,Dt.querySelector("[data-scroll]").addEventListener("click",e=>{e.preventDefault(),document.getElementById("collection").scrollIntoView({behavior:"smooth"})}),await ed(),(()=>{let e=ii.filter(s=>s.published),t=document.getElementById("count");t&&(t.textContent=`${e.length} \u062A\u0635\u0645\u064A\u0645`);let i=document.getElementById("grid");i&&(i.innerHTML=e.length?e.map((s,r)=>`
@@ -4490,7 +4490,7 @@ void main() {
     </section>`,document.getElementById("logout").addEventListener("click",async()=>{await ln.auth.signOut(),location.hash="#/"}),document.getElementById("new").addEventListener("click",()=>tg(null)),Dt.querySelectorAll("[data-edit]").forEach(i=>i.addEventListener("click",()=>tg(ii.find(s=>s.id===i.dataset.edit)))),Dt.querySelectorAll("[data-del]").forEach(i=>i.addEventListener("click",async()=>{let s=ii.find(a=>a.id===i.dataset.del);if(!s||i.dataset.armed!=="1"){i.dataset.armed="1",i.textContent="\u062A\u0623\u0643\u064A\u062F \u0627\u0644\u062D\u0630\u0641\u061F";return}let{error:r}=await ln.from("designs").delete().eq("id",s.id);if(r)return si("\u062A\u0639\u0630\u0631 \u0627\u0644\u062D\u0630\u0641");si("\u062A\u0645 \u0627\u0644\u062D\u0630\u0641"),Ha()}))}function qw(){Dt.innerHTML=`
     <section class="login">
       <form class="glass" id="loginForm">
-        <img class="brand-img" src="brand/rain-brand.jpg" alt="">
+        <img class="brand-img" src="brand/logo-ink.png" alt="RAIN Collection">
         <h2>\u062F\u062E\u0648\u0644 \u0627\u0644\u0645\u0635\u0645\u0645</h2>
         <label class="input"><span>\u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645</span><input name="user" autocomplete="username" value="admin" required></label>
         <label class="input"><span>\u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631</span><input name="pass" type="password" autocomplete="current-password" required></label>

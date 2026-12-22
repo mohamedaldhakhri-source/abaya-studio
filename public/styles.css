@@ -374,3 +374,100 @@ button.code.big { font-size: 13px; padding: 4px 10px; margin-bottom: 6px; cursor
 .viewer.zoomed .viewbar .views { display: flex; }
 .viewer:has(.viewbar) .ai-view { top: calc(env(safe-area-inset-top, 0px) + 64px); }
 .heel-card[hidden], .views button[hidden] { display: none !important; }
+
+/* ============================================================
+   RAIN identity (from the brand logo): ivory paper, ink black,
+   hairlines, high-contrast serif, wide-tracked small caps.
+   ============================================================ */
+:root {
+  --bg: #fbfaf7;
+  --bg2: #ffffff;
+  --card: #ffffff;
+  --line: rgba(6, 14, 22, 0.1);
+  --text: #060e16;
+  --muted: #6d6a64;
+  --navy: #060e16;
+  --ink: #060e16;
+  --gold: #8b7a62;
+  --gold2: #6e604c;
+  --sand: #efe9df;
+  --goldgrad: linear-gradient(#060e16, #060e16);
+  --navygrad: linear-gradient(#060e16, #060e16);
+  --radius: 4px;
+}
+html, body { background: var(--bg); }
+body { background: var(--bg); color: var(--text); font-family: 'Tajawal', 'Noto Kufi Arabic', system-ui, sans-serif; }
+h1, h2, h3 { font-family: 'El Messiri', serif; font-weight: 500; letter-spacing: 0; }
+.gold { background: none; color: var(--ink); -webkit-text-fill-color: currentColor; }
+.eyebrow { color: var(--gold); letter-spacing: 0.32em; font-size: 11px; font-weight: 500; }
+
+/* header */
+.topbar { background: rgba(251, 250, 247, 0.92); border-bottom: 1px solid var(--line); backdrop-filter: blur(14px); }
+.brand .logo { height: 30px; width: auto; display: block; }
+.brand .ar { font-size: 12px; color: var(--muted); border-inline-start-color: var(--line); }
+.admin-link { border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--ink); box-shadow: none; }
+
+/* hero */
+.hero { padding: 54px 22px 40px; text-align: center; }
+.hero-logo { display: block; width: min(78%, 420px); height: auto; margin: 0 auto 26px; }
+.hero h1 { font-size: clamp(28px, 6vw, 44px); color: var(--ink); margin-bottom: 10px; }
+.hero .lead { color: var(--muted); max-width: 460px; }
+.hero-stats { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 16px 0; margin-top: 30px; gap: 0; }
+.hero-stats > div { flex: 1; border-inline-start: 1px solid var(--line); }
+.hero-stats > div:first-child { border-inline-start: 0; }
+.hero-stats b { font-family: 'El Messiri', serif; font-weight: 500; color: var(--ink); font-size: 15px; }
+.hero-stats span { color: var(--muted); font-size: 12px; }
+
+/* buttons */
+.btn { border-radius: var(--radius); letter-spacing: 0.04em; box-shadow: none; }
+.btn.primary { background: var(--ink); color: #fff; box-shadow: none; font-weight: 500; }
+.btn.primary:hover { background: #1b2530; }
+.btn.ghost { background: transparent; border: 1px solid var(--ink); color: var(--ink); }
+.btn.small { border-radius: var(--radius); }
+
+/* collection */
+.sec-head h2 { font-size: 26px; }
+.count { color: var(--muted); font-size: 12px; letter-spacing: 0.2em; }
+.card { border-radius: 2px; border: 1px solid var(--line); background: #fff; box-shadow: none; }
+@media (hover: hover) { .card:hover { transform: translateY(-2px); border-color: rgba(6, 14, 22, 0.35); } }
+.card-media { background: var(--sand); border-radius: 0; }
+.card-body h3 { font-weight: 500; }
+.code { background: transparent; border: 1px solid var(--line); color: var(--muted); border-radius: 2px; letter-spacing: 0.14em; }
+.price { color: var(--ink); font-family: 'El Messiri', serif; }
+
+/* try page */
+.viewer { background: var(--sand); }
+.ai-view { background: var(--sand); }
+.panel { background: #fff; border-color: var(--line); box-shadow: none; }
+.tabs { background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 0; gap: 0; }
+.tab { border-radius: 0; padding: 12px; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tab.active { background: transparent; box-shadow: none; color: var(--ink); border-bottom-color: var(--ink); }
+.spec span { background: transparent; border: 1px solid var(--line); border-radius: 2px; }
+.heel-card { border-radius: 2px; background: #fff; }
+.heel-card.active { border-color: var(--ink); background: #fff; box-shadow: inset 0 0 0 1px var(--ink); }
+.mode-switch, .views { background: rgba(255, 255, 255, 0.94); border: 1px solid var(--line); border-radius: 2px; box-shadow: none; padding: 3px; }
+.mode-switch button, .views button { border-radius: 2px; letter-spacing: 0.04em; }
+.mode-switch button.active, .views button.active { background: var(--ink); color: #fff; }
+.spin-badge, .icon-btn.active { background: var(--ink); }
+.back, .icon-btn { border-radius: 50%; background: rgba(255, 255, 255, 0.94); border: 1px solid var(--line); box-shadow: none; color: var(--ink); }
+.icon-btn.active { color: #fff; }
+.size-pill, .panel .size-pill { border-radius: 2px; background: var(--bg); border: 1px solid var(--line); color: var(--muted); }
+.size-pill b, .panel .size-pill b { color: var(--ink); }
+.spinner { border-color: rgba(6, 14, 22, 0.12); border-top-color: var(--ink); }
+.order-btn { border-radius: var(--radius); }
+input[type=range] { accent-color: var(--ink); }
+
+/* login + admin */
+.glass { background: #fff; border-radius: 2px; box-shadow: none; border: 1px solid var(--line); backdrop-filter: none; }
+.glass .brand-img { width: 200px; border-radius: 0; box-shadow: none; margin: 4px auto 22px; }
+.admin-item { border-radius: 2px; box-shadow: none; background: #fff; }
+.admin-item .prep { color: var(--gold); }
+.sheet { border-radius: 2px 2px 0 0; }
+
+/* footer */
+.footer { background: transparent; border-top: 1px solid var(--line); }
+.footer-logo { width: 180px; height: auto; display: block; }
+.footer .ar-sub { color: var(--muted); font-size: 13px; letter-spacing: 0.1em; }
+input[type='range']::-webkit-slider-runnable-track { height: 2px; border-radius: 0; background: var(--ink); }
+input[type='range']::-webkit-slider-thumb { width: 22px; height: 22px; margin-top: -10px; border: 1px solid var(--ink); box-shadow: none; }
+input[type='range']::-moz-range-track { height: 2px; background: var(--ink); }
