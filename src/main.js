@@ -130,7 +130,7 @@ async function renderHome() {
       <a class="card" href="#/try/${encodeURIComponent(d.id)}" style="--i:${i}">
         <div class="card-media" style="--c:${safeColor(d.color)};--a:${safeColor(d.accent, '#c9a45c')}">
           ${coverOf(d) ? `<img src="${esc(coverOf(d))}" alt="" loading="lazy">` : silhouette(d)}
-          <span class="try-badge">جرّبيها عليكِ ✨</span>
+          <span class="try-badge">جرّبيها عليكِ</span>
         </div>
         <div class="card-body">${d.code ? `<span class="code">${esc(d.code)}</span>` : ''}<h3>${esc(d.name)}</h3>
           <p>${esc(`${LABELS.fit[d.fit] || ''} · ${LABELS.pattern[d.pattern] || ''}`)}</p>

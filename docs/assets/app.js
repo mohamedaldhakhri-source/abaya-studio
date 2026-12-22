@@ -4424,7 +4424,7 @@ void main() {
       <a class="card" href="#/try/${encodeURIComponent(s.id)}" style="--i:${r}">
         <div class="card-media" style="--c:${Gi(s.color)};--a:${Gi(s.accent,"#c9a45c")}">
           ${Ec(s)?`<img src="${ut(Ec(s))}" alt="" loading="lazy">`:Qu(s)}
-          <span class="try-badge">\u062C\u0631\u0651\u0628\u064A\u0647\u0627 \u0639\u0644\u064A\u0643\u0650 \u2728</span>
+          <span class="try-badge">\u062C\u0631\u0651\u0628\u064A\u0647\u0627 \u0639\u0644\u064A\u0643\u0650</span>
         </div>
         <div class="card-body">${s.code?`<span class="code">${ut(s.code)}</span>`:""}<h3>${ut(s.name)}</h3>
           <p>${ut(`${Fn.fit[s.fit]||""} \xB7 ${Fn.pattern[s.pattern]||""}`)}</p>
