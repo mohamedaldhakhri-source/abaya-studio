@@ -28,7 +28,7 @@ Deno.serve(async (req) => {
   const src = String(body.src || d.cover_url || '');
   const prefix = sb.storage.from('tryon').getPublicUrl(`${d.id}/`).data.publicUrl;
   if (!src) return json({ status: 'waiting_cover' });
-  if (!src.startsWith(prefix) || !/\.jpg$/.test(src) || /-(side|back)(-hd)?\.jpg$/.test(src) || src.includes('..'))
+  if (!src.startsWith(prefix) || !/\.jpg$/.test(src) || /-(side2?|back)(-hd)?\.jpg$/.test(src) || src.includes('..'))
     return json({ error: 'bad_src' }, 400);
   return json(await video(sb, d, src, key, false));
 });

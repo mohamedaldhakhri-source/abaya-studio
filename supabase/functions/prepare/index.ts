@@ -4,7 +4,7 @@
 // Each call works for up to ~2 minutes, then the next call carries on. A lock lets only one run per
 // abaya at a time, and anything already made is never paid for again.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { cachedLook, DESIGN_FIELDS, makeLook, normalize } from '../_shared/looks.ts';
+import { cachedLook, DESIGN_FIELDS, makeLook, normalize, video } from '../_shared/looks.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -14,11 +14,11 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
-// One fixed model per abaya (user's choice): 160 cm, 60 kg (weight bucket 62), black 7 cm heels.
-// Front, side and back = 3 photos (3 credits) per abaya.
-const WEIGHTS = [62];
+// One fixed model per abaya (user's choice): 160 cm, slim (weight bucket 52), black 7 cm heels.
+// Front, both sides and back photos (4 credits) and, if 360 is on, one 1080p video (6 credits).
+const WEIGHTS = [52];
 const HEEL_IDS = ['black7'];
-const VIEWS = ['front', 'side', 'back'];
+const VIEWS = ['front', 'side', 'back', 'side2'];
 const LOOKS = VIEWS.flatMap((view) =>
   WEIGHTS.flatMap((weight) => HEEL_IDS.map((heel) => normalize({ height: 160, weight, heel, view, sheila: true, skin: 'fair' }))),
 );
@@ -51,10 +51,16 @@ async function prepare(id: string, t0: number) {
   };
   await Promise.all([worker(), worker(), worker(), worker()]);
 
-  // No videos: the 360° view turns through the front, side and back photos
-  // (the AI videos turned the head unnaturally).
-  const vid = 0;
-  const vidTotal = 0;
+  let vid = 0;
+  let vidTotal = 0;
+  if (d.spin360) {
+    vidTotal = 1;
+    const front = urls.get(LOOKS.findIndex((l) => l.view === 'front'));
+    if (front) {
+      const v = await video(sb, d, front, KEY, true).catch(() => ({ status: 'failed' }));
+      if (v.status === 'ready') vid = 1;
+    }
+  }
   const img = urls.size;
   const complete = img === LOOKS.length && vid === vidTotal;
   // Which looks are ready, so the site only offers those (weight-heel-view).

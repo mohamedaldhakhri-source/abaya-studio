@@ -34,7 +34,7 @@ export function normalize(b: any): Look {
     heel: b.heel && b.heel in HEELS ? b.heel : 'none',
     sheila: b.sheila !== false,
     skin: b.skin && b.skin in SKIN ? b.skin : 'fair',
-    view: b.view === 'side' || b.view === 'back' ? b.view : 'front',
+    view: ['side', 'side2', 'back'].includes(b.view) ? b.view : 'front',
   };
 }
 
@@ -58,7 +58,7 @@ export async function lookUrl(sb: SB, design: any, look: Look) {
   const version = await hash(front + '|' + design.length + (look.view === 'back' ? '|' + (design.back_photo || '') : ''));
   const path = `${design.id}/${version}/${size}-${tall}-${look.heel}-${look.sheila ? 'sh' : 'nosh'}-${look.skin}${look.view === 'front' ? '' : '-' + look.view}-hd.jpg`;
   const pub = sb.storage.from('tryon').getPublicUrl(path).data.publicUrl as string;
-  const isDefault = look.view === 'front' && look.skin === 'fair' && size === 'm' && tall === 'avg' && look.heel === 'black7' && look.sheila;
+  const isDefault = look.view === 'front' && look.skin === 'fair' && size === 's' && tall === 'avg' && look.heel === 'black7' && look.sheila;
   return { path, pub, isDefault };
 }
 
@@ -94,6 +94,8 @@ export async function makeLook(sb: SB, design: any, look: Look, key: string, wai
     shoes ? `She wears ${shoes}, visible below the hem.` : 'She wears simple flat shoes.',
     look.view === 'side'
       ? 'Three-quarter side view: her body is turned about 60 degrees to the side, showing the side profile of the abaya and how the sleeve and fabric fall.'
+      : look.view === 'side2'
+        ? 'Three-quarter side view from her other side: she is turned about 60 degrees to her left, facing toward the right edge of the frame, so the camera sees her right side, showing the side profile of the abaya and how the sleeve and fabric fall.'
       : look.view === 'back'
         ? 'Back view: she stands with her back to the camera, the camera sees her from behind, showing the full back of the abaya.' +
           (design.back_photo ? ' The product image shows the back of the abaya.' : '')
@@ -135,15 +137,11 @@ export async function makeLook(sb: SB, design: any, look: Look, key: string, wai
  * The 360° video of a front photo. Returns {status: ready|processing|failed|not_ready, url?}.
  * Only starts a new (paid) video when `mayStart` is true.
  */
-export async function video(sb: SB, design: any, src: string, key: string, mayStart: boolean) {
+export async function video(sb: SB, design: any, photo: string, key: string, mayStart: boolean) {
+  // Keyed per photo and version: the 1080p videos replace the earlier 720p ones (head turned oddly).
+  const src = photo + '#v1080';
   const { data: row } = await sb.from('turntables').select('*').eq('src', src).maybeSingle();
   if (row?.url) return { status: 'ready', url: row.url };
-
-  // Looks made before the HD photos keep their existing video (no need to pay for it again).
-  if (!row && src.endsWith('-hd.jpg')) {
-    const { data: old } = await sb.from('turntables').select('url').eq('src', src.replace(/-hd\.jpg$/, '.jpg')).maybeSingle();
-    if (old?.url) return { status: 'ready', url: old.url };
-  }
 
   if (row) {
     if (row.job === 'starting' || !row.job) {
@@ -180,11 +178,11 @@ export async function video(sb: SB, design: any, src: string, key: string, maySt
     body: JSON.stringify({
       model_name: 'image-to-video',
       inputs: {
-        image: src,
-        end_image: src,
-        prompt: 'The model slowly turns around in place a full 360 degrees, showing the abaya from every side, then faces the camera again. Static camera.',
-        duration: 5, // played at half speed on the site; 3 credits at 720p
-        resolution: '720p',
+        image: photo,
+        end_image: photo,
+        prompt: 'She slowly turns in place a full circle, head and body turning together, then faces the camera again. Static camera.',
+        duration: 5, // 6 credits at 1080p
+        resolution: '1080p',
       },
     }),
   });

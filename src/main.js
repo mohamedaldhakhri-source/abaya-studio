@@ -203,9 +203,9 @@ async function renderTry(id, query) {
 
 
   const photos = (design.photos || []).map(safeUrl).filter(Boolean);
-  // Abayas with photos are shown on one fixed model (160 cm, 60 kg, black 7 cm heels):
+  // Abayas with photos are shown on one fixed model (160 cm, slim, black 7 cm heels):
   // the customer sees the abaya and its details, nothing to set.
-  if (photos.length) Object.assign(state, { height: 160, weight: 60, heelId: 'black7', sheila: true });
+  if (photos.length) Object.assign(state, { height: 160, weight: 52, heelId: 'black7', sheila: true });
   if (photos.length) {
     state.skin = SKIN_TONES.ivory;
     state.sheila = true;
@@ -223,7 +223,7 @@ async function renderTry(id, query) {
           <button class="icon-btn" id="share" title="مشاركة">⇪</button>
           ${photos.length ? '<button class="icon-btn" id="zoomBtn" title="تقريب"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 21 21M10.5 7.5v6M7.5 10.5h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>' : ''}
         </div>
-        ${photos.length ? `<div class="viewbar">${design.spin360 ? '<div class="mode-switch"><button data-show="spin" title="العارضة تلف قدامك">360°</button></div>' : ''}<div class="views" id="views"><button class="active" data-pv="front">أمام</button><button data-pv="side">جنب</button><button data-pv="back">خلف</button></div></div>` : ''}
+        ${photos.length ? `<div class="viewbar">${design.spin360 ? '<div class="mode-switch"><button data-show="spin" title="العارضة تلف قدامك">360°</button></div>' : ''}<div class="views" id="views"><button class="active" data-pv="front">أمام</button><button data-pv="side">جنب</button><button data-pv="back">خلف</button><button data-pv="side2">الجنب الثاني</button></div></div>` : ''}
         <div class="ai-view" id="aiView"><div class="zoomer" id="zoomer"><img id="aiImg" alt="" draggable="false" ${coverOf(design) ? `src="${esc(coverOf(design))}"` : ''}><video id="spin" muted playsinline loop preload="auto"></video></div><div class="ai-status" id="aiStatus"></div>
           <p class="spin-note" id="spinNote"></p><p class="swipe-hint">‹ اسحبي لتلفّي العارضة ›</p></div>
         <div class="stage3d" id="stage3d"></div>
@@ -329,6 +329,10 @@ async function renderTry(id, query) {
       curView = 'front';
       setPv('front');
       updateAvail();
+      if (design.spin360) {
+        loadSpin(data.url, seq, 0);
+        if (!touched && !spinReady && !turnTimer && turnable().length > 1) startTurn();
+      }
       aiStatus.className = 'ai-status';
       aiStatus.innerHTML = '';
       preload(seq);
@@ -355,17 +359,17 @@ async function renderTry(id, query) {
     // Turning needs at least two ready poses of this look; until then the 360° controls stay hidden.
     const canTurn = turnable().length > 1;
     viewer.classList.toggle('no-turn', !canTurn);
-    viewer.querySelectorAll('[data-show]').forEach((b) => (b.hidden = !canTurn));
+    viewer.querySelectorAll('[data-show]').forEach((b) => (b.hidden = !canTurn && !spinReady));
     if (!canTurn) stopTurn();
   };
   const setPv = (v) => viewer.querySelectorAll('[data-pv]').forEach((b) => b.classList.toggle('active', b.dataset.pv === v));
-  // Turning the model: front, her side, back, then the other side (the side photo mirrored).
+  // Turning the model: front, her side, back, then her other side.
   const TURN = ['front', 'side', 'back', 'side2'];
   let curView = 'front';
   async function showView(v, quiet) {
     if (!frontUrl) return;
     curView = v;
-    setPv(v === 'side2' ? 'side' : v);
+    setPv(v);
     const seq = ++pvSeq;
     if (!quiet) resetZoom();
     if (v === 'front') {
@@ -378,7 +382,7 @@ async function renderTry(id, query) {
     aiStatus.innerHTML = `<span class="spinner"></span><b>${v === 'side' ? 'نلفّ العارضة على الجنب…' : 'نلفّ العارضة للخلف…'}</b><small>أول مرة تاخذ حوالي ٣٠ ثانية</small>`;
     try {
       const { data, error } = await sb.functions.invoke('tryon', {
-        body: { design_id: design.id, ...LOOK(state, { view: v === 'side2' ? 'side' : v }) },
+        body: { design_id: design.id, ...LOOK(state, { view: v }) },
       });
       if (data?.not_ready) kickPrepare(design.id);
       if (error || !data?.url) throw new Error('failed');
@@ -386,7 +390,6 @@ async function renderTry(id, query) {
         aiImg.onload = res;
         aiImg.onerror = rej;
         if (seq === pvSeq) {
-          aiImg.classList.toggle('mirror', v === 'side2');
           aiImg.src = safeUrl(data.url);
         }
         else res();
@@ -407,10 +410,14 @@ async function renderTry(id, query) {
   viewer.querySelectorAll('[data-pv]').forEach((b) =>
     b.addEventListener('click', () => {
       stopTurn();
+      if (!showPhoto) {
+        showPhoto = true;
+        applyShow();
+      }
       showView(b.dataset.pv);
     }),
   );
-  const turnable = () => TURN.filter((v) => v === 'front' || isReady(state.heelId, v === 'side2' ? 'side' : v) || !readySet);
+  const turnable = () => TURN.filter((v) => v === 'front' || isReady(state.heelId, v) || !readySet);
   const step = (dir) => {
     if (!document.body.contains(viewer)) return stopTurn();
     const list = turnable();
@@ -420,6 +427,15 @@ async function renderTry(id, query) {
   };
   // 360° button: the model turns by herself, one pose at a time. Any touch stops it.
   let turnTimer = 0;
+  let touched = false; // the customer picked a view, swiped or zoomed: stop showing on our own
+  viewer.addEventListener('pointerdown', () => (touched = true), true);
+  viewer.addEventListener('wheel', () => (touched = true), true);
+  function startTurn() {
+    viewer.querySelectorAll('[data-show]').forEach((b) => b.classList.add('active'));
+    resetZoom();
+    step(1);
+    turnTimer = setInterval(() => step(1), 1600);
+  }
   const stopTurn = () => {
     clearInterval(turnTimer);
     turnTimer = 0;
@@ -427,12 +443,16 @@ async function renderTry(id, query) {
   };
   viewer.querySelectorAll('[data-show]').forEach((b) =>
     b.addEventListener('click', () => {
+      if (spinReady) {
+        // The 360° video: tap again to go back to the photos.
+        showPhoto = !showPhoto;
+        resetZoom();
+        hideHint();
+        applyShow();
+        return;
+      }
       if (turnTimer) return stopTurn();
-      b.classList.add('active');
-      hideHint();
-      resetZoom();
-      step(1);
-      turnTimer = setInterval(() => step(1), 1500);
+      startTurn();
     }),
   );
   // Fetch the other ready-made photos of this abaya in the background, so every switch is instant.
@@ -445,7 +465,7 @@ async function renderTry(id, query) {
   };
   async function preload(seq) {
     const jobs = [];
-    for (const view of ['side', 'back']) jobs.push({ heel: state.heelId, view });
+    for (const view of ['side', 'back', 'side2']) jobs.push({ heel: state.heelId, view });
     for (const j of jobs) {
       if (seq !== aiSeq) return;
       const { data } = await sb.functions.invoke('tryon', { body: { design_id: design.id, ...LOOK(state, j) } }).catch(() => ({}));
@@ -456,7 +476,7 @@ async function renderTry(id, query) {
     viewer.classList.toggle('spinning', spinReady && !showPhoto);
     if (spinReady && !showPhoto) spin.play().catch(() => {});
     else spin.pause();
-    viewer.querySelectorAll('[data-show]').forEach((b) => b.classList.toggle('active', (b.dataset.show === 'photo') === showPhoto));
+    viewer.querySelectorAll('[data-show]').forEach((b) => b.classList.toggle('active', !showPhoto));
     spinNote.classList.toggle('hide', showPhoto);
   };
   // Fit the whole model in the frame. Some videos come letterboxed (9:16 around the 2:3 photo):
@@ -491,15 +511,16 @@ async function renderTry(id, query) {
         spin.currentTime = 0;
         spin.playbackRate = spin.duration && spin.duration < 7 ? 0.5 : 1;
         spinReady = true;
+        // The page opens on the turning model, unless the customer already chose a photo.
+        if (!touched) {
+          stopTurn();
+          showPhoto = false;
+        }
+        updateAvail();
         applyShow();
         return;
       }
       if (data?.status === 'not_ready') kickPrepare(design.id);
-      if ((data?.status === 'processing' || data?.status === 'not_ready') && tries < 40) {
-        note('نجهّز لفّة الـ٣٦٠ لهذا المقاس… تاخذ ٢ إلى ٤ دقايق أول مرة');
-        setTimeout(() => loadSpin(src, seq, tries + 1), 15000);
-        return;
-      }
     } catch {}
     if (seq === aiSeq) note('');
   }
