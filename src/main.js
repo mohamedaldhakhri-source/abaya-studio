@@ -335,8 +335,9 @@ async function renderTry(id, query) {
       setPv('front');
       updateAvail();
       if (design.spin360) {
+        // The page opens on the 360° video; until it has downloaded, the front photo shows.
+        viewer.querySelectorAll('[data-show]').forEach((b) => b.classList.add('loading'));
         loadSpin(data.url, seq, 0);
-        if (!touched && !spinReady && !turnTimer && turnable().length > 1) startTurn();
       }
       aiStatus.className = 'ai-status';
       aiStatus.innerHTML = '';
@@ -414,6 +415,7 @@ async function renderTry(id, query) {
   }
   viewer.querySelectorAll('[data-pv]').forEach((b) =>
     b.addEventListener('click', () => {
+      touched = true;
       stopTurn();
       if (!showPhoto) {
         showPhoto = true;
@@ -433,8 +435,6 @@ async function renderTry(id, query) {
   // 360° button: the model turns by herself, one pose at a time. Any touch stops it.
   let turnTimer = 0;
   let touched = false; // the customer picked a view, swiped or zoomed: stop showing on our own
-  viewer.addEventListener('pointerdown', () => (touched = true), true);
-  viewer.addEventListener('wheel', () => (touched = true), true);
   function startTurn() {
     viewer.querySelectorAll('[data-show]').forEach((b) => b.classList.add('active'));
     resetZoom();
@@ -448,6 +448,7 @@ async function renderTry(id, query) {
   };
   viewer.querySelectorAll('[data-show]').forEach((b) =>
     b.addEventListener('click', () => {
+      touched = true;
       if (spinReady) {
         // The 360° video: tap again to go back to the photos.
         showPhoto = !showPhoto;
@@ -482,6 +483,8 @@ async function renderTry(id, query) {
     if (spinReady && !showPhoto) spin.play().catch(() => {});
     else spin.pause();
     viewer.querySelectorAll('[data-show]').forEach((b) => b.classList.toggle('active', !showPhoto));
+    if (!showPhoto) viewer.querySelectorAll('[data-pv]').forEach((b) => b.classList.remove('active'));
+    else setPv(curView);
     spinNote.classList.toggle('hide', showPhoto);
   };
   // Fit the whole model in the frame. Some videos come letterboxed (9:16 around the 2:3 photo):
@@ -516,7 +519,8 @@ async function renderTry(id, query) {
         spin.currentTime = 0;
         spin.playbackRate = spin.duration && spin.duration < 7 ? 0.5 : 1;
         spinReady = true;
-        // The page opens on the turning model, unless the customer already chose a photo.
+        viewer.querySelectorAll('[data-show]').forEach((b) => b.classList.remove('loading'));
+        // The page opens on the turning model, unless the customer already picked a view.
         if (!touched) {
           stopTurn();
           showPhoto = false;
@@ -679,6 +683,7 @@ async function renderTry(id, query) {
     if (!swipe || z.s > 1.01 || pts.size > 1) return;
     const dx = e.clientX - swipe.x;
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(e.clientY - swipe.y)) {
+      touched = true;
       stopTurn();
       hideHint();
       step(dx < 0 ? 1 : -1);
@@ -706,6 +711,7 @@ async function renderTry(id, query) {
     btn.addEventListener('pointerdown', (e) => e.stopPropagation(), true);
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
+      touched = true;
       stopTurn();
       hideHint();
       resetZoom();

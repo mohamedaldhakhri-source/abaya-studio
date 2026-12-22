@@ -359,7 +359,7 @@ button.code.big { font-size: 13px; padding: 4px 10px; margin-bottom: 6px; cursor
 .views { position: absolute; bottom: 62px; left: 50%; transform: translateX(-50%); z-index: 4; display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(8px); box-shadow: 0 6px 18px rgba(2, 54, 139, 0.12); }
 .views button { border: 0; background: transparent; padding: 6px 14px; border-radius: 999px; font: inherit; font-size: 13px; color: var(--muted); cursor: pointer; }
 .views button.active { background: var(--navygrad); color: #fff; font-weight: 700; }
-.viewer.spinning .views, .viewer.zoomed .views { display: none; }
+.viewer.zoomed .views { display: none; }
 .viewer.spinning .swipe-hint { bottom: 62px; }
 /* size in the panel, view buttons at the top: nothing covers the abaya or the heels */
 .panel .size-pill { position: static; transform: none; display: inline-block; margin: 2px 0 12px; background: var(--navy-soft, rgba(2, 54, 139, 0.06)); border-color: rgba(2, 54, 139, 0.12); backdrop-filter: none; }
@@ -370,7 +370,6 @@ button.code.big { font-size: 13px; padding: 4px 10px; margin-bottom: 6px; cursor
 /* One control bar above the photo; the photo starts below it so nothing covers the abaya */
 .viewbar { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); left: 64px; right: 64px; z-index: 4; display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; }
 .viewbar .mode-switch, .viewbar .views { position: static; transform: none; top: auto; bottom: auto; box-shadow: none; }
-.viewer.spinning .viewbar .views { display: flex; visibility: hidden; width: 0; padding: 0; overflow: hidden; }
 .viewer.zoomed .viewbar .views { display: flex; }
 .viewer:has(.viewbar) .ai-view { top: calc(env(safe-area-inset-top, 0px) + 64px); }
 .heel-card[hidden], .views button[hidden] { display: none !important; }
@@ -535,3 +534,9 @@ input[type='range']::-moz-range-track { height: 2px; background: var(--ink); }
 @media (max-width:899px){.tryon.fixed-look.sheet-down .panel{max-height:172px}}
 .three{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 @media (max-width:520px){.three{grid-template-columns:1fr 1fr}}
+.mode-switch button.loading{position:relative;color:transparent}
+.mode-switch button.loading::after{content:'';position:absolute;inset:0;margin:auto;width:14px;height:14px;border:2px solid rgba(6,14,22,.25);border-top-color:#060e16;border-radius:50%;animation:spin360 .8s linear infinite}
+@keyframes spin360{to{transform:rotate(360deg)}}
+/* The view buttons always stay; the turning arrows are only for the photos. */
+.viewer.spinning .viewbar .views{display:flex!important;visibility:visible!important;width:auto!important}
+.viewer.spinning .turn-arrow,.viewer.spinning .turn-hint{display:none}
