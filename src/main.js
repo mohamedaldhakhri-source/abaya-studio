@@ -195,7 +195,7 @@ async function renderTry(id, query) {
         <div class="stage3d" id="stage3d"></div>
       </div>
       <div class="panel">
-        <div class="panel-handle"></div>
+        <button class="panel-handle" id="sheetHandle" type="button" aria-label="إظهار أو إخفاء التفاصيل"><i></i></button>
         <div class="title-row">
           <div>${design.code ? `<button class="code big" id="codeBtn" title="نسخ الكود">كود: ${esc(design.code)} ⧉</button>` : ''}<h2>${esc(design.name)}</h2></div>
           ${design.price != null ? `<span class="price big">${esc(design.price)} ر.ع</span>` : ''}
@@ -385,6 +385,22 @@ async function renderTry(id, query) {
       applyShow();
     }),
   );
+  // Fit the whole model in the frame. Some videos come letterboxed (9:16 around the 2:3 photo):
+  // size the video so the photo part fits the frame exactly and the bars fall outside it.
+  function fitSpin() {
+    const box = document.getElementById('zoomer');
+    if (!spin.videoWidth || !box) return;
+    const bw = box.clientWidth;
+    const bh = box.clientHeight;
+    const contentAspect = aiImg.naturalWidth ? aiImg.naturalHeight / aiImg.naturalWidth : 1.5;
+    const ch = Math.min(spin.videoHeight, spin.videoWidth * contentAspect);
+    const sc = Math.min(bw / spin.videoWidth, bh / ch);
+    const w = spin.videoWidth * sc;
+    const h = spin.videoHeight * sc;
+    Object.assign(spin.style, { transform: '', width: `${w}px`, height: `${h}px`, left: `${(bw - w) / 2}px`, top: `${(bh - h) / 2}px`, right: 'auto', bottom: 'auto' });
+  }
+  window.addEventListener('resize', fitSpin);
+  new ResizeObserver(fitSpin).observe(viewer);
   async function loadSpin(src, seq, tries) {
     if (seq !== aiSeq) return;
     try {
@@ -397,9 +413,7 @@ async function renderTry(id, query) {
           if (seq !== aiSeq) return;
         }
         note('');
-        // Some videos come letterboxed (9:16 around the 2:3 photo): zoom in to hide the bars.
-        const k = spin.videoWidth && aiImg.naturalWidth ? (spin.videoHeight / spin.videoWidth) / (aiImg.naturalHeight / aiImg.naturalWidth) : 1;
-        spin.style.transform = k > 1.02 ? `scale(${k.toFixed(3)})` : '';
+        fitSpin();
         spin.currentTime = 0;
         spin.playbackRate = spin.duration && spin.duration < 7 ? 0.5 : 1;
         spinReady = true;
@@ -556,6 +570,32 @@ async function renderTry(id, query) {
   };
   aiViewEl.addEventListener('pointerup', upZoom, true);
   aiViewEl.addEventListener('pointercancel', upZoom, true);
+  // Phone: the details sheet starts low so the whole model shows; tap or drag the handle to open it.
+  const tryon = app.querySelector('.tryon');
+  const panelEl = app.querySelector('.panel');
+  const handle = document.getElementById('sheetHandle');
+  if (photos.length) tryon.classList.add('sheet-down');
+  const setSheet = (down) => {
+    tryon.classList.toggle('sheet-down', down);
+    if (down) panelEl.scrollTop = 0;
+  };
+  handle.addEventListener('click', () => setSheet(!tryon.classList.contains('sheet-down')));
+  let sy = null;
+  const sheetStart = (e) => {
+    if (e.target.closest('input, button:not(#sheetHandle), a, .tabs')) return;
+    if (panelEl.scrollTop > 0 && !e.target.closest('#sheetHandle, .title-row')) return;
+    sy = e.touches[0].clientY;
+  };
+  panelEl.addEventListener('touchstart', sheetStart, { passive: true });
+  panelEl.addEventListener('touchend', (e) => {
+    if (sy === null) return;
+    const dy = e.changedTouches[0].clientY - sy;
+    sy = null;
+    if (dy > 40) setSheet(true);
+    else if (dy < -40) setSheet(false);
+  });
+  // Opening a tab means the customer wants the details.
+  app.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => setSheet(false)));
   const hIn = document.getElementById('h');
   const wIn = document.getElementById('w');
   hIn.value = state.height;

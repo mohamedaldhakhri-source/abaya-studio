@@ -476,3 +476,17 @@ input[type='range']::-moz-range-track { height: 2px; background: var(--ink); }
 .skeleton { background: var(--sand); border-radius: 2px; }
 .try-badge { border-radius: 2px; background: rgba(255,255,255,0.94); color: var(--ink); box-shadow: none; border: 1px solid var(--line); letter-spacing: 0.04em; }
 .viewer .swipe-hint { display: none !important; }
+/* Whole model always in frame: the video is sized by JS (fitSpin) */
+#spin { object-fit: fill; }
+/* Phone bottom sheet: low by default (whole model visible), up for the details */
+.panel-handle { display: block; border: 0; background: transparent; width: 100%; padding: 6px 0 10px; margin: 0; cursor: pointer; }
+.panel-handle i { display: block; width: 44px; height: 5px; border-radius: 9px; background: rgba(6, 14, 22, 0.18); margin: 0 auto; }
+@media (max-width: 899px) {
+  .panel { max-height: 62dvh; transition: max-height 0.35s ease; border-radius: 14px 14px 0 0; margin-top: -12px; }
+  .tryon.sheet-down .panel { max-height: 172px; overflow: hidden; }
+  .tryon.sheet-down .desc, .tryon.sheet-down .spec { display: none; }
+  .tryon.sheet-down .title-row h2 { font-size: 21px; }
+  .tryon.sheet-down .order-btn { margin-top: 10px; }
+  .viewer { transition: flex-basis 0.35s ease; }
+}
+@media (min-width: 900px) { .panel-handle { display: none; } }
