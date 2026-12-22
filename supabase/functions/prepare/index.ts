@@ -14,9 +14,9 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
-// One fixed model per abaya (user's choice): 160 cm, slim (weight bucket 52), black 7 cm heels.
+// One fixed model per abaya (user's choice): 160 cm, 60 kg (weight bucket 62), black 7 cm heels.
 // Front, both sides and back photos (4 credits) and, if 360 is on, one 1080p video (6 credits).
-const WEIGHTS = [52];
+const WEIGHTS = [62];
 const HEEL_IDS = ['black7'];
 const VIEWS = ['front', 'side', 'back', 'side2'];
 const LOOKS = VIEWS.flatMap((view) =>

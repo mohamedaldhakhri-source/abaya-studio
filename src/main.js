@@ -205,7 +205,7 @@ async function renderTry(id, query) {
   const photos = (design.photos || []).map(safeUrl).filter(Boolean);
   // Abayas with photos are shown on one fixed model (160 cm, slim, black 7 cm heels):
   // the customer sees the abaya and its details, nothing to set.
-  if (photos.length) Object.assign(state, { height: 160, weight: 52, heelId: 'black7', sheila: true });
+  if (photos.length) Object.assign(state, { height: 160, weight: 60, heelId: 'black7', sheila: true });
   if (photos.length) {
     state.skin = SKIN_TONES.ivory;
     state.sheila = true;

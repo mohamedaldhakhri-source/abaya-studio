@@ -58,7 +58,7 @@ export async function lookUrl(sb: SB, design: any, look: Look) {
   const version = await hash(front + '|' + design.length + (look.view === 'back' ? '|' + (design.back_photo || '') : ''));
   const path = `${design.id}/${version}/${size}-${tall}-${look.heel}-${look.sheila ? 'sh' : 'nosh'}-${look.skin}${look.view === 'front' ? '' : '-' + look.view}-hd.jpg`;
   const pub = sb.storage.from('tryon').getPublicUrl(path).data.publicUrl as string;
-  const isDefault = look.view === 'front' && look.skin === 'fair' && size === 's' && tall === 'avg' && look.heel === 'black7' && look.sheila;
+  const isDefault = look.view === 'front' && look.skin === 'fair' && size === 'm' && tall === 'avg' && look.heel === 'black7' && look.sheila;
   return { path, pub, isDefault };
 }
 
