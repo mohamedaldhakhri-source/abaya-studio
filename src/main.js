@@ -663,6 +663,34 @@ async function renderTry(id, query) {
   hint.textContent = '‹  اسحبي لتلفّي العارضة  ›';
   aiViewEl.appendChild(hint);
   const hideHint = () => hint.classList.add('gone');
+  // Arrows on both sides: a plain tap turns her, on any phone or computer.
+  for (const [cls, dir, label] of [['turn-prev', -1, '‹'], ['turn-next', 1, '›']]) {
+    const btn = document.createElement('button');
+    btn.className = 'turn-arrow ' + cls;
+    btn.type = 'button';
+    btn.setAttribute('aria-label', dir > 0 ? 'لفّي العارضة' : 'لفّي العارضة للجهة الثانية');
+    btn.textContent = label;
+    btn.addEventListener('pointerdown', (e) => e.stopPropagation(), true);
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      stopTurn();
+      hideHint();
+      resetZoom();
+      step(dir);
+    });
+    aiViewEl.appendChild(btn);
+  }
+  // Older phones without pointer events still get the swipe.
+  if (!window.PointerEvent) {
+    let tx = null;
+    aiViewEl.addEventListener('touchstart', (e) => (tx = e.touches.length === 1 ? e.touches[0].clientX : null), { passive: true });
+    aiViewEl.addEventListener('touchend', (e) => {
+      if (tx == null) return;
+      const dx = e.changedTouches[0].clientX - tx;
+      tx = null;
+      if (Math.abs(dx) > 40) step(dx < 0 ? 1 : -1);
+    });
+  }
   setTimeout(hideHint, 6000);
   aiViewEl.addEventListener('pointercancel', upZoom, true);
   // Phone: the details sheet starts low so the whole model shows; tap or drag the handle to open it.
