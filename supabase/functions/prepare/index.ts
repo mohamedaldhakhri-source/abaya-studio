@@ -14,14 +14,13 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
-// One fixed model per abaya (user's choice): 160 cm, 60 kg (weight bucket 62), black 7 cm heels.
+// One fixed model per abaya, set by the designer (height, weight, shoes; default 160 cm, 44 kg, black heels).
 // Front, both sides and back photos (4 credits) and, if 360 is on, one 1080p video (6 credits).
-const WEIGHTS = [62];
-const HEEL_IDS = ['black7'];
 const VIEWS = ['front', 'side', 'back', 'side2'];
-const LOOKS = VIEWS.flatMap((view) =>
-  WEIGHTS.flatMap((weight) => HEEL_IDS.map((heel) => normalize({ height: 160, weight, heel, view, sheila: true, skin: 'fair' }))),
-);
+const looksFor = (d: any) =>
+  VIEWS.map((view) =>
+    normalize({ height: d.model_height ?? 160, weight: d.model_weight ?? 44, heel: d.model_heel || 'black7', view, sheila: true, skin: 'fair' }),
+  );
 const BUDGET = 120_000;
 
 const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
@@ -30,6 +29,7 @@ const KEY = Deno.env.get('FASHN_API_KEY') || '';
 async function prepare(id: string, t0: number) {
   const { data: d } = await sb.from('designs').select(DESIGN_FIELDS).eq('id', id).maybeSingle();
   if (!d || !d.published || !(d.photos || []).length) return;
+  const LOOKS = looksFor(d);
 
   const urls = new Map<number, string>();
   const missing: number[] = [];

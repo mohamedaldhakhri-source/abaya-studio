@@ -533,3 +533,5 @@ input[type='range']::-moz-range-track { height: 2px; background: var(--ink); }
 /* One fixed model for photo abayas: no body or heel settings for the customer. */
 .tryon.fixed-look .tabs,.tryon.fixed-look .tabpane{display:none!important}
 @media (max-width:899px){.tryon.fixed-look.sheet-down .panel{max-height:172px}}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media (max-width:520px){.three{grid-template-columns:1fr 1fr}}

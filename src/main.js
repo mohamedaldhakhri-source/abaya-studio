@@ -30,8 +30,8 @@ const HEELS = [
 
 // Ready-made looks: the server prepares these for every abaya right after upload
 // (keep in step with supabase/functions/prepare). Customers only ever see prepared ones.
-const lookWeight = (w) => (w < 57 ? 52 : w < 74 ? 62 : 85);
-const LOOK = (state, extra) => ({ height: 160, weight: lookWeight(state.weight), heel: state.heelId, sheila: true, skin: 'fair', ...extra });
+const lookWeight = (w) => w; // the designer's exact model weight
+const LOOK = (state, extra) => ({ height: state.height, weight: lookWeight(state.weight), heel: state.heelId, sheila: true, skin: 'fair', ...extra });
 // Visitor stats for the admin: one anonymous id per browser, the page and the design seen.
 // The server looks up country and region from the connection and never stores the IP.
 const visitorId = (() => {
@@ -123,6 +123,8 @@ function teardown() {
 }
 
 // ---------------- Home / gallery ----------------
+const isShowable = (d) => d.published && (!(d.photos || []).length || !!d.prep?.complete);
+
 async function renderHome() {
   teardown();
   app.innerHTML = `
@@ -149,7 +151,8 @@ async function renderHome() {
   });
   await loadDesigns();
   const draw = () => {
-    const list = designs.filter((d) => d.published);
+    // Customers only see abayas whose model photos (and 360 video) are all ready.
+    const list = designs.filter(isShowable);
     const count = document.getElementById('count');
     if (count) count.textContent = `${list.length} تصميم`;
     const grid = document.getElementById('grid');
@@ -186,9 +189,10 @@ function readPrefs() {
 async function renderTry(id, query) {
   teardown();
   if (!designs.length) await loadDesigns();
-  const design = designs.find((d) => d.id === id) || designs[0];
+  const isAdmin = localStorage.getItem('rain_admin') === '1';
+  const design = designs.find((d) => d.id === id && (isAdmin || isShowable(d))) || designs.find(isShowable);
   if (!design) {
-    app.innerHTML = '<p class="empty">التصميم غير موجود. <a href="#/">العودة</a></p>';
+    app.innerHTML = '<p class="empty">العبايات الجديدة بتنزل قريب. <a href="#/">العودة</a></p>';
     return;
   }
   const prefs = readPrefs();
@@ -203,9 +207,10 @@ async function renderTry(id, query) {
 
 
   const photos = (design.photos || []).map(safeUrl).filter(Boolean);
-  // Abayas with photos are shown on one fixed model (160 cm, slim, black 7 cm heels):
+  // Abayas with photos are shown on one fixed model that the designer sets per abaya (height, weight, shoes):
   // the customer sees the abaya and its details, nothing to set.
-  if (photos.length) Object.assign(state, { height: 160, weight: 60, heelId: 'black7', sheila: true });
+  if (photos.length)
+    Object.assign(state, { height: design.model_height || 160, weight: design.model_weight || 44, heelId: design.model_heel || 'black7', sheila: true });
   if (photos.length) {
     state.skin = SKIN_TONES.ivory;
     state.sheila = true;
@@ -890,7 +895,7 @@ async function renderAdmin() {
           .map(
             (d) => `<div class="admin-item">
           <div class="thumb" style="--c:${safeColor(d.color)}">${adminThumb(d) ? `<img src="${esc(adminThumb(d))}" alt="">` : silhouette(d)}</div>
-          <div class="meta"><b>${d.code ? `<span class="code">${esc(d.code)}</span> ` : ''}${esc(d.name)}</b><span>${d.price != null ? esc(d.price) + ' ر.ع' : 'بدون سعر'} · ${esc(LABELS.fit[d.fit] || '')} ${d.published ? '' : '· <em>مخفي</em>'}</span>${d.published && d.photos?.length ? `<span class="prep ${d.prep?.complete ? 'ok' : ''}">${d.prep?.complete ? 'جاهزة للعرض ✓' : `قيد التجهيز${d.prep ? ` · ${d.prep.img}/${d.prep.imgTotal} صورة${d.prep.vidTotal ? `` : ''}` : '…'}`}</span>` : ''}</div>
+          <div class="meta"><b>${d.code ? `<span class="code">${esc(d.code)}</span> ` : ''}${esc(d.name)}</b><span>${d.price != null ? esc(d.price) + ' ر.ع' : 'بدون سعر'} · ${esc(LABELS.fit[d.fit] || '')} ${d.published ? '' : '· <em>مخفي</em>'}</span>${d.published && d.photos?.length ? `<span class="prep ${d.prep?.complete ? 'ok' : ''}">${d.prep?.complete ? 'جاهزة للعرض ✓' : `قيد التجهيز، مخفية عن العملاء لين تجهز${d.prep ? ` · ${d.prep.img}/${d.prep.imgTotal} صور${d.prep.vidTotal ? ` · ${d.prep.vid}/${d.prep.vidTotal} فيديو` : ''}` : '…'}`}</span>` : ''}</div>
           <div class="row"><button class="btn small" data-edit="${esc(d.id)}">تعديل</button><button class="btn small danger" data-del="${esc(d.id)}">حذف</button></div>
         </div>`,
           )
@@ -1037,7 +1042,7 @@ function renderLogin() {
 
 function openEditor(d) {
   const isNew = !d;
-  d = d || { name: '', description: '', price: '', color: '#0d0d0f', accent: '#c9a45c', pattern: 'plain', fit: 'flowing', sleeve: 'wide', length: 'ankle', published: true, photos: [], sheer_sleeves: false };
+  d = d || { name: '', description: '', price: '', color: '#0d0d0f', accent: '#c9a45c', pattern: 'plain', fit: 'flowing', sleeve: 'wide', length: 'ankle', published: true, photos: [], sheer_sleeves: false, spin360: true, model_height: 160, model_weight: 44, model_heel: 'black7' };
   const opts = (map, cur) => Object.entries(map).map(([k, v]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${v}</option>`).join('');
   const sheet = document.createElement('div');
   sheet.className = 'sheet-wrap';
@@ -1081,7 +1086,13 @@ function openEditor(d) {
             <label class="toggle"><input type="checkbox" name="sheer_sleeves" ${d.sheer_sleeves ? 'checked' : ''}><span></span>أكمام شفافة</label>
             <label class="toggle"><input type="checkbox" name="clear_fabric"><span></span>استخدم اللون فقط بدون قماش الصورة</label>
           </details>
-          <label class="toggle"><input type="checkbox" name="spin360" ${d.spin360 ? 'checked' : ''}><span></span>زر ٣٦٠° (العارضة تلف من صورها، بدون تكلفة)</label>
+          <div class="field-label">العارضة (ثابتة لهذي العباية، يشوفها كل العملاء)</div>
+          <div class="three">
+            <label class="input"><span>الطول (سم)</span><input name="model_height" type="number" min="140" max="190" step="1" inputmode="numeric" value="${esc(d.model_height ?? 160)}"></label>
+            <label class="input"><span>الوزن (كغ)</span><input name="model_weight" type="number" min="38" max="130" step="1" inputmode="numeric" value="${esc(d.model_weight ?? 44)}"></label>
+            <label class="input"><span>الجوتي</span><select name="model_heel">${HEELS.map((h) => `<option value="${h.id}" ${(d.model_heel || 'black7') === h.id ? 'selected' : ''}>${h.name}${h.heel ? ` ${h.heel.heel_cm} سم` : ''}</option>`).join('')}</select></label>
+          </div>
+          <label class="toggle"><input type="checkbox" name="spin360" ${d.spin360 ? 'checked' : ''}><span></span>فيديو ٣٦٠° (العارضة تلف، 6 رصيد مرة وحدة)</label>
           <label class="toggle"><input type="checkbox" name="published" ${d.published ? 'checked' : ''}><span></span>منشور للعملاء</label>
           <button class="btn primary wide" type="submit">حفظ</button>
         </form>
@@ -1124,6 +1135,9 @@ function openEditor(d) {
       ...(String(f.get('code') || '').trim() ? { code: String(f.get('code')).trim().toUpperCase() } : {}),
       sheer_sleeves: f.get('sheer_sleeves') === 'on',
       spin360: f.get('spin360') === 'on',
+      model_height: Math.min(190, Math.max(140, Number(f.get('model_height')) || 160)),
+      model_weight: Math.min(130, Math.max(38, Number(f.get('model_weight')) || 44)),
+      model_heel: HEELS.some((h) => h.id === f.get('model_heel')) ? f.get('model_heel') : 'black7',
       published: f.get('published') === 'on',
     };
   };
@@ -1198,8 +1212,14 @@ function openEditor(d) {
         if (pending.sleeve !== undefined) v.sleeve_url = pending.sleeve ? await upload(pending.sleeve) : null;
       }
       if (pending.photos) v.cover_url = null;
-      // New photos or 360 turned on: everything gets prepared again (once) on the server.
-      if (pending.photos || isNew || v.spin360 !== !!d.spin360) {
+      // Anything that changes how the model looks: everything gets prepared again (once) on the server.
+      const lookChanged =
+        v.spin360 !== !!d.spin360 ||
+        v.length !== d.length ||
+        v.model_height !== (d.model_height ?? 160) ||
+        v.model_weight !== (d.model_weight ?? 44) ||
+        v.model_heel !== (d.model_heel || 'black7');
+      if (pending.photos || isNew || lookChanged) {
         v.prep = null;
         v.prep_lock = null;
       }
