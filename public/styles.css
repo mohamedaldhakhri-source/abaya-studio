@@ -517,3 +517,4 @@ input[type='range']::-moz-range-track { height: 2px; background: var(--ink); }
 .rank .bar i{display:block;height:100%;background:#060e16}
 .admin-sub{margin:0 0 12px}
 @media (max-width:700px){.kpis{grid-template-columns:1fr 1fr}.stat-grid{grid-template-columns:1fr}.kpis b{font-size:22px}}
+#aiImg.mirror{transform:scaleX(-1)}

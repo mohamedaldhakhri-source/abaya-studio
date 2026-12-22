@@ -1,10 +1,10 @@
 // Prepares everything a customer can look at, once, right after the designer saves an abaya:
-// the model photo for every body x heels x view and, if 360 is on, the turning video for every body x heels.
+// the model photo for every body x heels x view.
 // Called every minute by pg_cron (no body: every unfinished abaya) and by the site (one abaya).
 // Each call works for up to ~2 minutes, then the next call carries on. A lock lets only one run per
 // abaya at a time, and anything already made is never paid for again.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { cachedLook, DESIGN_FIELDS, makeLook, normalize, video } from '../_shared/looks.ts';
+import { cachedLook, DESIGN_FIELDS, makeLook, normalize } from '../_shared/looks.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -50,18 +50,10 @@ async function prepare(id: string, t0: number) {
   };
   await Promise.all([worker(), worker(), worker(), worker()]);
 
-  let vid = 0;
-  let vidTotal = 0;
-  if (d.spin360) {
-    for (let i = 0; i < LOOKS.length; i++) {
-      if (LOOKS[i].view !== 'front') continue;
-      vidTotal++;
-      const src = urls.get(i);
-      if (!src) continue;
-      const v = await video(sb, d, src, KEY, true).catch(() => ({ status: 'failed' }));
-      if (v.status === 'ready') vid++;
-    }
-  }
+  // No videos: the 360° view turns through the front, side and back photos
+  // (the AI videos turned the head unnaturally).
+  const vid = 0;
+  const vidTotal = 0;
   const img = urls.size;
   const complete = img === LOOKS.length && vid === vidTotal;
   // Which looks are ready, so the site only offers those (weight-heel-view).

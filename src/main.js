@@ -220,7 +220,7 @@ async function renderTry(id, query) {
           <button class="icon-btn" id="share" title="مشاركة">⇪</button>
           ${photos.length ? '<button class="icon-btn" id="zoomBtn" title="تقريب"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 21 21M10.5 7.5v6M7.5 10.5h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>' : ''}
         </div>
-        ${photos.length ? `<div class="viewbar">${design.spin360 ? '<div class="mode-switch"><button class="active" data-show="photo">صورة</button><button data-show="spin" title="اسحبي على العارضة لتلفّيها">360°</button></div>' : ''}<div class="views" id="views"><button class="active" data-pv="front">أمام</button><button data-pv="side">جنب</button><button data-pv="back">خلف</button></div></div>` : ''}
+        ${photos.length ? `<div class="viewbar">${design.spin360 ? '<div class="mode-switch"><button data-show="spin" title="العارضة تلف قدامك">360°</button></div>' : ''}<div class="views" id="views"><button class="active" data-pv="front">أمام</button><button data-pv="side">جنب</button><button data-pv="back">خلف</button></div></div>` : ''}
         <div class="ai-view" id="aiView"><div class="zoomer" id="zoomer"><img id="aiImg" alt="" draggable="false" ${coverOf(design) ? `src="${esc(coverOf(design))}"` : ''}><video id="spin" muted playsinline loop preload="auto"></video></div><div class="ai-status" id="aiStatus"></div>
           <p class="spin-note" id="spinNote"></p><p class="swipe-hint">‹ اسحبي لتلفّي العارضة ›</p></div>
         <div class="stage3d" id="stage3d"></div>
@@ -317,16 +317,17 @@ async function renderTry(id, query) {
       await new Promise((res, rej) => {
         aiImg.onload = res;
         aiImg.onerror = rej;
+        aiImg.classList.remove('mirror');
         aiImg.src = safeUrl(data.url);
       });
       if (seq !== aiSeq) return;
       aiShown = key;
       frontUrl = safeUrl(data.url);
+      curView = 'front';
       setPv('front');
       updateAvail();
       aiStatus.className = 'ai-status';
       aiStatus.innerHTML = '';
-      if (design.spin360) loadSpin(data.url, seq, 0);
       preload(seq);
     } catch (e) {
       if (seq !== aiSeq) return;
@@ -350,12 +351,17 @@ async function renderTry(id, query) {
     viewer.querySelectorAll('[data-pv]').forEach((b) => (b.hidden = b.dataset.pv !== 'front' && !isReady(state.heelId, b.dataset.pv)));
   };
   const setPv = (v) => viewer.querySelectorAll('[data-pv]').forEach((b) => b.classList.toggle('active', b.dataset.pv === v));
-  async function showView(v) {
+  // Turning the model: front, her side, back, then the other side (the side photo mirrored).
+  const TURN = ['front', 'side', 'back', 'side2'];
+  let curView = 'front';
+  async function showView(v, quiet) {
     if (!frontUrl) return;
-    setPv(v);
+    curView = v;
+    setPv(v === 'side2' ? 'side' : v);
     const seq = ++pvSeq;
-    resetZoom();
+    if (!quiet) resetZoom();
     if (v === 'front') {
+      aiImg.classList.remove('mirror');
       aiImg.src = frontUrl;
       aiStatus.className = 'ai-status';
       return;
@@ -364,14 +370,17 @@ async function renderTry(id, query) {
     aiStatus.innerHTML = `<span class="spinner"></span><b>${v === 'side' ? 'نلفّ العارضة على الجنب…' : 'نلفّ العارضة للخلف…'}</b><small>أول مرة تاخذ حوالي ٣٠ ثانية</small>`;
     try {
       const { data, error } = await sb.functions.invoke('tryon', {
-        body: { design_id: design.id, ...LOOK(state, { view: v }) },
+        body: { design_id: design.id, ...LOOK(state, { view: v === 'side2' ? 'side' : v }) },
       });
       if (data?.not_ready) kickPrepare(design.id);
       if (error || !data?.url) throw new Error('failed');
       await new Promise((res, rej) => {
         aiImg.onload = res;
         aiImg.onerror = rej;
-        if (seq === pvSeq) aiImg.src = safeUrl(data.url);
+        if (seq === pvSeq) {
+          aiImg.classList.toggle('mirror', v === 'side2');
+          aiImg.src = safeUrl(data.url);
+        }
         else res();
       });
       if (seq !== pvSeq) return;
@@ -381,11 +390,42 @@ async function renderTry(id, query) {
       if (seq !== pvSeq) return;
       aiStatus.className = 'ai-status';
       setPv('front');
+      curView = 'front';
+      aiImg.classList.remove('mirror');
       aiImg.src = frontUrl;
-      toast('هذي الصورة قيد التجهيز، تكون جاهزة خلال دقايق');
+      if (!quiet) toast('هذي الصورة قيد التجهيز، تكون جاهزة خلال دقايق');
     }
   }
-  viewer.querySelectorAll('[data-pv]').forEach((b) => b.addEventListener('click', () => showView(b.dataset.pv)));
+  viewer.querySelectorAll('[data-pv]').forEach((b) =>
+    b.addEventListener('click', () => {
+      stopTurn();
+      showView(b.dataset.pv);
+    }),
+  );
+  const turnable = () => TURN.filter((v) => v === 'front' || isReady(state.heelId, v === 'side2' ? 'side' : v) || !readySet);
+  const step = (dir) => {
+    if (!document.body.contains(viewer)) return stopTurn();
+    const list = turnable();
+    if (list.length < 2) return;
+    const i = Math.max(0, list.indexOf(curView));
+    showView(list[(i + dir + list.length) % list.length], true);
+  };
+  // 360° button: the model turns by herself, one pose at a time. Any touch stops it.
+  let turnTimer = 0;
+  const stopTurn = () => {
+    clearInterval(turnTimer);
+    turnTimer = 0;
+    viewer.querySelectorAll('[data-show]').forEach((b) => b.classList.remove('active'));
+  };
+  viewer.querySelectorAll('[data-show]').forEach((b) =>
+    b.addEventListener('click', () => {
+      if (turnTimer) return stopTurn();
+      b.classList.add('active');
+      resetZoom();
+      step(1);
+      turnTimer = setInterval(() => step(1), 1500);
+    }),
+  );
   // Fetch the other ready-made photos of this abaya in the background, so every switch is instant.
   const warmed = new Set();
   const warm = (url) => {
@@ -411,12 +451,6 @@ async function renderTry(id, query) {
     viewer.querySelectorAll('[data-show]').forEach((b) => b.classList.toggle('active', (b.dataset.show === 'photo') === showPhoto));
     spinNote.classList.toggle('hide', showPhoto);
   };
-  viewer.querySelectorAll('[data-show]').forEach((b) =>
-    b.addEventListener('click', () => {
-      showPhoto = b.dataset.show === 'photo';
-      applyShow();
-    }),
-  );
   // Fit the whole model in the frame. Some videos come letterboxed (9:16 around the 2:3 photo):
   // size the video so the photo part fits the frame exactly and the bars fall outside it.
   function fitSpin() {
@@ -601,6 +635,21 @@ async function renderTry(id, query) {
     if (!pts.size) pan = null;
   };
   aiViewEl.addEventListener('pointerup', upZoom, true);
+  // Swipe left or right on the model to turn her.
+  let swipe = null;
+  aiViewEl.addEventListener('pointerdown', (e) => {
+    swipe = z.s <= 1.01 && e.isPrimary && frontUrl ? { x: e.clientX, y: e.clientY } : null;
+  });
+  aiViewEl.addEventListener('pointerup', (e) => {
+    if (!swipe || z.s > 1.01) return (swipe = null);
+    const dx = e.clientX - swipe.x;
+    const dy = e.clientY - swipe.y;
+    swipe = null;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      stopTurn();
+      step(dx < 0 ? 1 : -1);
+    }
+  });
   aiViewEl.addEventListener('pointercancel', upZoom, true);
   // Phone: the details sheet starts low so the whole model shows; tap or drag the handle to open it.
   const tryon = app.querySelector('.tryon');
@@ -771,7 +820,7 @@ async function renderAdmin() {
           .map(
             (d) => `<div class="admin-item">
           <div class="thumb" style="--c:${safeColor(d.color)}">${adminThumb(d) ? `<img src="${esc(adminThumb(d))}" alt="">` : silhouette(d)}</div>
-          <div class="meta"><b>${d.code ? `<span class="code">${esc(d.code)}</span> ` : ''}${esc(d.name)}</b><span>${d.price != null ? esc(d.price) + ' ر.ع' : 'بدون سعر'} · ${esc(LABELS.fit[d.fit] || '')} ${d.published ? '' : '· <em>مخفي</em>'}</span>${d.published && d.photos?.length ? `<span class="prep ${d.prep?.complete ? 'ok' : ''}">${d.prep?.complete ? 'جاهزة للعرض ✓' : `قيد التجهيز${d.prep ? ` · ${d.prep.img}/${d.prep.imgTotal} صورة${d.prep.vidTotal ? ` · ${d.prep.vid}/${d.prep.vidTotal} فيديو` : ''}` : '…'}`}</span>` : ''}</div>
+          <div class="meta"><b>${d.code ? `<span class="code">${esc(d.code)}</span> ` : ''}${esc(d.name)}</b><span>${d.price != null ? esc(d.price) + ' ر.ع' : 'بدون سعر'} · ${esc(LABELS.fit[d.fit] || '')} ${d.published ? '' : '· <em>مخفي</em>'}</span>${d.published && d.photos?.length ? `<span class="prep ${d.prep?.complete ? 'ok' : ''}">${d.prep?.complete ? 'جاهزة للعرض ✓' : `قيد التجهيز${d.prep ? ` · ${d.prep.img}/${d.prep.imgTotal} صورة${d.prep.vidTotal ? `` : ''}` : '…'}`}</span>` : ''}</div>
           <div class="row"><button class="btn small" data-edit="${esc(d.id)}">تعديل</button><button class="btn small danger" data-del="${esc(d.id)}">حذف</button></div>
         </div>`,
           )
@@ -962,7 +1011,7 @@ function openEditor(d) {
             <label class="toggle"><input type="checkbox" name="sheer_sleeves" ${d.sheer_sleeves ? 'checked' : ''}><span></span>أكمام شفافة</label>
             <label class="toggle"><input type="checkbox" name="clear_fabric"><span></span>استخدم اللون فقط بدون قماش الصورة</label>
           </details>
-          <label class="toggle"><input type="checkbox" name="spin360" ${d.spin360 ? 'checked' : ''}><span></span>عرض ٣٦٠° (العارضة تلف، حوالي دولار للفيديو)</label>
+          <label class="toggle"><input type="checkbox" name="spin360" ${d.spin360 ? 'checked' : ''}><span></span>زر ٣٦٠° (العارضة تلف من صورها، بدون تكلفة)</label>
           <label class="toggle"><input type="checkbox" name="published" ${d.published ? 'checked' : ''}><span></span>منشور للعملاء</label>
           <button class="btn primary wide" type="submit">حفظ</button>
         </form>
