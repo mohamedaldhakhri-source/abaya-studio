@@ -4438,9 +4438,8 @@ void main() {
           <button class="icon-btn" id="share" title="\u0645\u0634\u0627\u0631\u0643\u0629">\u21EA</button>
           ${r.length?'<button class="icon-btn" id="zoomBtn" title="\u062A\u0642\u0631\u064A\u0628"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 21 21M10.5 7.5v6M7.5 10.5h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>':""}
         </div>
-        ${r.length&&t.spin360?'<div class="mode-switch"><button class="active" data-show="spin">360\xB0</button><button data-show="photo">\u0635\u0648\u0631\u0629</button></div>':""}
+        ${r.length?`<div class="viewbar">${t.spin360?'<div class="mode-switch"><button class="active" data-show="spin">360\xB0</button><button data-show="photo">\u0635\u0648\u0631\u0629</button></div>':""}<div class="views" id="views"><button class="active" data-pv="front">\u0623\u0645\u0627\u0645</button><button data-pv="side">\u062C\u0646\u0628</button><button data-pv="back">\u062E\u0644\u0641</button></div></div>`:""}
         <div class="ai-view" id="aiView"><div class="zoomer" id="zoomer"><img id="aiImg" alt="" draggable="false" ${Ec(t)?`src="${ut(Ec(t))}"`:""}><video id="spin" muted playsinline loop preload="auto"></video></div><div class="ai-status" id="aiStatus"></div>
-          ${r.length?'<div class="views" id="views"><button class="active" data-pv="front">\u0623\u0645\u0627\u0645</button><button data-pv="side">\u062C\u0646\u0628</button><button data-pv="back">\u062E\u0644\u0641</button></div>':""}
           <p class="spin-note" id="spinNote"></p><p class="swipe-hint">\u2039 \u0627\u0633\u062D\u0628\u064A \u0644\u062A\u0644\u0641\u0651\u064A \u0627\u0644\u0639\u0627\u0631\u0636\u0629 \u203A</p></div>
         <div class="stage3d" id="stage3d"></div>
       </div>
