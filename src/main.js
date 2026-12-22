@@ -349,6 +349,11 @@ async function renderTry(id, query) {
     if (!readySet) return;
     app.querySelectorAll('[data-heel]').forEach((b) => (b.hidden = !isReady(b.dataset.heel, 'front')));
     viewer.querySelectorAll('[data-pv]').forEach((b) => (b.hidden = b.dataset.pv !== 'front' && !isReady(state.heelId, b.dataset.pv)));
+    // Turning needs at least two ready poses of this look; until then the 360° controls stay hidden.
+    const canTurn = turnable().length > 1;
+    viewer.classList.toggle('no-turn', !canTurn);
+    viewer.querySelectorAll('[data-show]').forEach((b) => (b.hidden = !canTurn));
+    if (!canTurn) stopTurn();
   };
   const setPv = (v) => viewer.querySelectorAll('[data-pv]').forEach((b) => b.classList.toggle('active', b.dataset.pv === v));
   // Turning the model: front, her side, back, then the other side (the side photo mirrored).

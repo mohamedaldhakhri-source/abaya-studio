@@ -527,3 +527,6 @@ input[type='range']::-moz-range-track { height: 2px; background: var(--ink); }
 .turn-next{right:10px}
 .viewer.zoomed .turn-arrow{display:none}
 .viewer:not([data-mode="ai"]) .turn-arrow{display:none}
+.viewer.no-turn .turn-arrow,.viewer.no-turn .turn-hint{display:none}
+.mode-switch button[hidden]{display:none!important}
+.mode-switch:not(:has(button:not([hidden]))){display:none}
