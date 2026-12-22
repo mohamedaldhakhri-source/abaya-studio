@@ -421,6 +421,7 @@ async function renderTry(id, query) {
     b.addEventListener('click', () => {
       if (turnTimer) return stopTurn();
       b.classList.add('active');
+      hideHint();
       resetZoom();
       step(1);
       turnTimer = setInterval(() => step(1), 1500);
@@ -640,16 +641,29 @@ async function renderTry(id, query) {
   aiViewEl.addEventListener('pointerdown', (e) => {
     swipe = z.s <= 1.01 && e.isPrimary && frontUrl ? { x: e.clientX, y: e.clientY } : null;
   });
-  aiViewEl.addEventListener('pointerup', (e) => {
-    if (!swipe || z.s > 1.01) return (swipe = null);
+  // While the finger or mouse moves, she turns one pose for every ~60px.
+  aiViewEl.addEventListener('pointermove', (e) => {
+    if (!swipe || z.s > 1.01 || pts.size > 1) return;
     const dx = e.clientX - swipe.x;
-    const dy = e.clientY - swipe.y;
-    swipe = null;
-    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(e.clientY - swipe.y)) {
       stopTurn();
+      hideHint();
       step(dx < 0 ? 1 : -1);
+      swipe = { x: e.clientX, y: e.clientY };
     }
   });
+  const endSwipe = () => (swipe = null);
+  aiViewEl.addEventListener('pointerup', endSwipe);
+  aiViewEl.addEventListener('pointercancel', endSwipe);
+  aiViewEl.addEventListener('pointerleave', endSwipe);
+  aiViewEl.addEventListener('dragstart', (e) => e.preventDefault());
+  // A short hint so customers know they can turn her.
+  const hint = document.createElement('div');
+  hint.className = 'turn-hint';
+  hint.textContent = '‹  اسحبي لتلفّي العارضة  ›';
+  aiViewEl.appendChild(hint);
+  const hideHint = () => hint.classList.add('gone');
+  setTimeout(hideHint, 6000);
   aiViewEl.addEventListener('pointercancel', upZoom, true);
   // Phone: the details sheet starts low so the whole model shows; tap or drag the handle to open it.
   const tryon = app.querySelector('.tryon');

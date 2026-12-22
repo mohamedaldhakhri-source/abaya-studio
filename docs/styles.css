@@ -518,3 +518,7 @@ input[type='range']::-moz-range-track { height: 2px; background: var(--ink); }
 .admin-sub{margin:0 0 12px}
 @media (max-width:700px){.kpis{grid-template-columns:1fr 1fr}.stat-grid{grid-template-columns:1fr}.kpis b{font-size:22px}}
 #aiImg.mirror{transform:scaleX(-1)}
+.turn-hint{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:rgba(6,14,22,.78);color:#fbfaf7;font-size:13px;padding:7px 14px;white-space:nowrap;pointer-events:none;transition:opacity .5s;z-index:3}
+.turn-hint.gone{opacity:0}
+.ai-view{cursor:grab}
+.ai-view:active{cursor:grabbing}
