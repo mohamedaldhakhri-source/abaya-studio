@@ -475,3 +475,4 @@ input[type='range']::-moz-range-track { height: 2px; background: var(--ink); }
 .try-chip, .card .chip { border-radius: 2px; }
 .skeleton { background: var(--sand); border-radius: 2px; }
 .try-badge { border-radius: 2px; background: rgba(255,255,255,0.94); color: var(--ink); box-shadow: none; border: 1px solid var(--line); letter-spacing: 0.04em; }
+.viewer .swipe-hint { display: none !important; }

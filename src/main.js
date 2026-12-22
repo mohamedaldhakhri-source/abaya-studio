@@ -189,7 +189,7 @@ async function renderTry(id, query) {
           <button class="icon-btn" id="share" title="مشاركة">⇪</button>
           ${photos.length ? '<button class="icon-btn" id="zoomBtn" title="تقريب"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 21 21M10.5 7.5v6M7.5 10.5h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>' : ''}
         </div>
-        ${photos.length ? `<div class="viewbar">${design.spin360 ? '<div class="mode-switch"><button class="active" data-show="spin">360°</button><button data-show="photo">صورة</button></div>' : ''}<div class="views" id="views"><button class="active" data-pv="front">أمام</button><button data-pv="side">جنب</button><button data-pv="back">خلف</button></div></div>` : ''}
+        ${photos.length ? `<div class="viewbar">${design.spin360 ? '<div class="mode-switch"><button class="active" data-show="spin" title="اسحبي على العارضة لتلفّيها">360°</button><button data-show="photo">صورة</button></div>' : ''}<div class="views" id="views"><button class="active" data-pv="front">أمام</button><button data-pv="side">جنب</button><button data-pv="back">خلف</button></div></div>` : ''}
         <div class="ai-view" id="aiView"><div class="zoomer" id="zoomer"><img id="aiImg" alt="" draggable="false" ${coverOf(design) ? `src="${esc(coverOf(design))}"` : ''}><video id="spin" muted playsinline loop preload="auto"></video></div><div class="ai-status" id="aiStatus"></div>
           <p class="spin-note" id="spinNote"></p><p class="swipe-hint">‹ اسحبي لتلفّي العارضة ›</p></div>
         <div class="stage3d" id="stage3d"></div>
