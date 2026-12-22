@@ -810,6 +810,22 @@ const regionName = (() => {
     return (code, fallback) => fallback || code || 'غير معروف';
   }
 })();
+// Arabic names for the Gulf regions the location service returns in Latin letters.
+const AR_REGIONS = [
+  [/masq|muscat/i, 'مسقط'], [/dhofar|zufar|ẓufar/i, 'ظفار'], [/musandam/i, 'مسندم'], [/buraym|buraimi/i, 'البريمي'],
+  [/da(kh|ḩ|h)il/i, 'الداخلية'], [/north.*bat|bat.*north|shamal.*bat|bat.*sham/i, 'شمال الباطنة'],
+  [/south.*bat|bat.*south|janub.*bat|bat.*jan/i, 'جنوب الباطنة'], [/north.*shar|shar.*north|shar.*sham/i, 'شمال الشرقية'],
+  [/south.*shar|shar.*south|shar.*jan/i, 'جنوب الشرقية'], [/dhahira|ẓāhirah|zahir/i, 'الظاهرة'], [/wust/i, 'الوسطى'],
+  [/abu dhabi/i, 'أبوظبي'], [/dubai/i, 'دبي'], [/sharjah/i, 'الشارقة'], [/ajman/i, 'عجمان'], [/ras al/i, 'رأس الخيمة'],
+  [/fujairah/i, 'الفجيرة'], [/umm al/i, 'أم القيوين'], [/riyadh/i, 'الرياض'], [/makkah|mecca/i, 'مكة'],
+  [/eastern province|ash sharqiyah/i, 'الشرقية'], [/doha/i, 'الدوحة'], [/kuwait|al asimah/i, 'العاصمة'],
+];
+AR_REGIONS.push(
+  [/^sohar/i, 'صحار'], [/^salal/i, 'صلالة'], [/^nizwa/i, 'نزوى'], [/^sur$/i, 'صور'], [/seeb/i, 'السيب'], [/^ibri/i, 'عبري'],
+  [/rustaq/i, 'الرستاق'], [/^barka/i, 'بركاء'], [/^bawshar|^bausher/i, 'بوشر'], [/^ibra/i, 'إبراء'], [/^khasab/i, 'خصب'],
+);
+const plain = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const arRegion = (name) => (name && AR_REGIONS.find(([re]) => re.test(plain(name)))?.[1]) || name;
 const flag = (cc) => (cc && /^[A-Z]{2}$/i.test(cc) ? String.fromCodePoint(...[...cc.toUpperCase()].map((c) => 0x1f1a5 + c.charCodeAt(0))) : '🌐');
 const num = (n) => Number(n || 0).toLocaleString('ar');
 
@@ -843,7 +859,7 @@ async function loadStats(days) {
       <div class="seg">${[7, 30, 90].map((d) => `<button data-days="${d}" class="${d === days ? 'active' : ''}">${num(d)} يوم</button>`).join('')}</div></div>
     <div class="kpis">
       <div><span>اليوم</span><b>${num(st.today)}</b></div>
-      <div><span>آخر ٧ أيام</span><b>${num(st.week)}</b></div>
+      <div><span>آخر 7 أيام</span><b>${num(st.week)}</b></div>
       <div><span>آخر ${num(days)} يوم</span><b>${num(st.period)}</b></div>
       <div><span>مشاهدات الصفحات</span><b>${num(st.views)}</b></div>
     </div>
@@ -852,7 +868,7 @@ async function loadStats(days) {
       .join('')}</div>
     <div class="stat-grid">
       <div><h4>الدول</h4><ul class="rank">${bars(st.countries || [], (r) => `${flag(r.code)} ${esc(regionName(r.code, r.name))}`)}</ul></div>
-      <div><h4>المناطق والمدن</h4><ul class="rank">${bars(st.regions || [], (r) => `${flag(r.code)} ${esc(r.region)}${r.city && r.city !== r.region ? ` <small>· ${esc(r.city)}</small>` : ''}`)}</ul></div>
+      <div><h4>المناطق والمدن</h4><ul class="rank">${bars(st.regions || [], (r) => `${flag(r.code)} ${esc(arRegion(r.region))}${r.city && arRegion(r.city) !== arRegion(r.region) ? ` <small>· ${esc(arRegion(r.city))}</small>` : ''}`)}</ul></div>
       <div><h4>أكثر العبايات مشاهدة</h4><ul class="rank">${bars(st.designs || [], (r) => {
         const d = designs.find((x) => x.id === r.id);
         return d ? `${d.code ? `<span class="code">${esc(d.code)}</span> ` : ''}${esc(d.name)}` : 'تصميم محذوف';
