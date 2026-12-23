@@ -540,3 +540,22 @@ input[type='range']::-moz-range-track { height: 2px; background: var(--ink); }
 /* The view buttons always stay; the turning arrows are only for the photos. */
 .viewer.spinning .viewbar .views{display:flex!important;visibility:visible!important;width:auto!important}
 .viewer.spinning .turn-arrow,.viewer.spinning .turn-hint{display:none}
+
+/* ---------- Control bar: one clean row above the model, never over it ---------- */
+.viewer:has(.viewbar) .ai-view { top: var(--bar-bottom, 64px); }
+.viewbar { flex-wrap: nowrap; gap: 0; }
+.viewbar .mode-switch, .viewbar .views { border-radius: 0; border: 1px solid var(--line); background: #fff; padding: 3px; margin: 0; }
+.viewbar .mode-switch { border-inline-end: 0; }
+.viewbar .mode-switch button, .viewbar .views button { border-radius: 0; white-space: nowrap; }
+@media (max-width: 899px) {
+  .tryon.fixed-look .back { top: calc(env(safe-area-inset-top, 0px) + 10px); width: 38px; height: 38px; font-size: 20px; }
+  .tryon.fixed-look .viewer-tools { top: calc(env(safe-area-inset-top, 0px) + 10px); flex-direction: row; gap: 8px; }
+  .tryon.fixed-look .viewer-tools .icon-btn { width: 38px; height: 38px; }
+  .tryon.fixed-look .viewbar { top: calc(env(safe-area-inset-top, 0px) + 56px); left: 10px; right: 10px; }
+  .tryon.fixed-look .viewbar .mode-switch button, .tryon.fixed-look .viewbar .views button { font-size: 12.5px; padding: 7px 10px; }
+  .tryon.fixed-look .turn-arrow { display: none; }
+  .tryon.fixed-look .turn-hint { bottom: 12px; font-size: 12px; }
+}
+@media (max-width: 380px) {
+  .tryon.fixed-look .viewbar .mode-switch button, .tryon.fixed-look .viewbar .views button { font-size: 11.5px; padding: 7px 7px; }
+}

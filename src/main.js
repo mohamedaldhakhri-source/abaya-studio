@@ -608,6 +608,13 @@ async function renderTry(id, query) {
   const zoomer = document.getElementById('zoomer');
   const aiViewEl = document.getElementById('aiView');
   const zoomBtn = document.getElementById('zoomBtn');
+  // The photo always starts just below the control bar, so no button ever covers the model.
+  const viewbarEl = viewer.querySelector('.viewbar');
+  const placeBelowBar = () => {
+    if (viewbarEl) viewer.style.setProperty('--bar-bottom', `${viewbarEl.offsetTop + viewbarEl.offsetHeight + 8}px`);
+  };
+  placeBelowBar();
+  if (viewbarEl) new ResizeObserver(placeBelowBar).observe(viewbarEl);
   const z = { s: 1, x: 0, y: 0 };
   const pts = new Map();
   let pinch = null;
