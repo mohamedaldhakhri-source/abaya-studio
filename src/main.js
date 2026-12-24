@@ -931,8 +931,8 @@ async function renderAdmin() {
           .map(
             (d) => `<div class="admin-item">
           <div class="thumb" style="--c:${safeColor(d.color)}">${adminThumb(d) ? `<img src="${esc(adminThumb(d))}" alt="">` : silhouette(d)}</div>
-          <div class="meta"><b>${d.code ? `<span class="code">${esc(d.code)}</span> ` : ''}${esc(d.name)}</b><span>${d.price != null ? esc(d.price) + ' ر.ع' : 'بدون سعر'} · ${esc(LABELS.fit[d.fit] || '')} ${d.published ? '' : '· <em>مخفي</em>'}</span>${d.published && d.photos?.length ? `<span class="prep ${d.prep?.complete ? 'ok' : ''}">${d.prep?.complete ? 'جاهزة للعرض ✓' : `قيد التجهيز، مخفية عن العملاء لين تجهز${d.prep ? ` · ${d.prep.img}/${d.prep.imgTotal} صور${d.prep.vidTotal ? ` · ${d.prep.vid}/${d.prep.vidTotal} فيديو` : ''}` : '…'}`}</span>` : ''}</div>
-          <div class="row"><button class="btn small" data-edit="${esc(d.id)}">تعديل</button><button class="btn small danger" data-del="${esc(d.id)}">حذف</button></div>
+          <div class="meta"><b>${d.code ? `<span class="code">${esc(d.code)}</span> ` : ''}${esc(d.name)}</b><span>${d.price != null ? esc(d.price) + ' ر.ع' : 'بدون سعر'} · ${esc(LABELS.fit[d.fit] || '')}</span>${d.published ? '' : '<span class="prep off">النشر موقوف، ما تظهر للعملاء</span>'}${d.published && d.photos?.length ? `<span class="prep ${d.prep?.complete ? 'ok' : ''}">${d.prep?.complete ? 'منشورة في الموقع ✓' : `قيد التجهيز، مخفية عن العملاء لين تجهز${d.prep ? ` · ${d.prep.img}/${d.prep.imgTotal} صور${d.prep.vidTotal ? ` · ${d.prep.vid}/${d.prep.vidTotal} فيديو` : ''}` : '…'}`}</span>` : ''}</div>
+          <div class="row"><button class="btn small ${d.published ? '' : 'primary'}" data-pub="${esc(d.id)}">${d.published ? 'إيقاف النشر' : 'نشر'}</button><button class="btn small" data-edit="${esc(d.id)}">تعديل</button><button class="btn small danger" data-del="${esc(d.id)}">حذف</button></div>
         </div>`,
           )
           .join('') || '<p class="empty">لا توجد تصاميم.</p>'
@@ -945,6 +945,21 @@ async function renderAdmin() {
     location.hash = '#/';
   });
   document.getElementById('new').addEventListener('click', () => openEditor(null));
+  // Publish or hide an abaya with one tap. Hiding keeps everything prepared, so publishing again costs nothing.
+  app.querySelectorAll('[data-pub]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      const d = designs.find((x) => x.id === b.dataset.pub);
+      if (!d) return;
+      b.disabled = true;
+      const { error } = await sb.from('designs').update({ published: !d.published }).eq('id', d.id);
+      if (error) {
+        b.disabled = false;
+        return toast('تعذر الحفظ');
+      }
+      toast(d.published ? 'انخفت عن العملاء' : d.prep?.complete || !d.photos?.length ? 'انشرت في الموقع' : 'بتنزل في الموقع أول ما تجهز');
+      renderAdmin();
+    }),
+  );
   app.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => openEditor(designs.find((d) => d.id === b.dataset.edit))));
   app.querySelectorAll('[data-del]').forEach((b) =>
     b.addEventListener('click', async () => {
