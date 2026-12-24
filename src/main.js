@@ -73,12 +73,6 @@ const safeUrl = (u) => (/^(https:|blob:)/.test(u || '') ? u : '');
 const coverOf = (d) => safeUrl(d.cover_url);
 const adminThumb = (d) => safeUrl(d.cover_url) || safeUrl((d.photos || [])[0]);
 
-// Only a real Instagram post or reel link is accepted, so a typo can't send customers elsewhere.
-function igPost(u) {
-  const m = String(u || '').trim().match(/^(?:https?:\/\/)?(?:www\.)?instagram\.com\/((?:[A-Za-z0-9_.]+\/)?(?:p|reel|reels|tv)\/[A-Za-z0-9_-]+)/);
-  return m ? `https://www.instagram.com/${m[1]}/` : '';
-}
-
 // Instagram can't prefill a DM, so the order button copies the abaya code to paste in the message.
 document.addEventListener('click', (e) => {
   const a = e.target.closest?.('#order');
@@ -258,7 +252,6 @@ async function renderTry(id, query) {
           <span>الطول: <b>${esc(LABELS.length[design.length] || LABELS.length.ankle)}</b></span>
         </div>
         <a class="btn primary wide order-btn" id="order" data-code="${esc(design.code || '')}" href="https://ig.me/m/rain.collection1" target="_blank" rel="noopener">${IG_ICON} اطلبيها عبر إنستغرام</a>
-        ${igPost(design.instagram_url) ? `<a class="btn ghost wide ig-post" href="${esc(igPost(design.instagram_url))}" target="_blank" rel="noopener">${IG_ICON} شوفيها في منشور الإنستغرام</a>` : ''}
         ${design.code ? `<p class="order-note">لما تضغطين اطلبيها ينسخ الكود <b>${esc(design.code)}</b>، الصقيه في الرسالة</p>` : ''}
         <div class="tabs"><button class="tab active" data-tab="body">القياسات</button><button class="tab" data-tab="look">العرض</button></div>
 
@@ -1157,7 +1150,6 @@ function openEditor(d) {
             <label class="input"><span>الوزن (كغ)</span><input name="model_weight" type="number" min="38" max="130" step="1" inputmode="numeric" value="${esc(d.model_weight ?? 44)}"></label>
             <label class="input"><span>الجوتي</span><select name="model_heel">${HEELS.map((h) => `<option value="${h.id}" ${(d.model_heel || 'black7') === h.id ? 'selected' : ''}>${h.name}${h.heel ? ` ${h.heel.heel_cm} سم` : ''}</option>`).join('')}</select></label>
           </div>
-          <label class="input"><span>رابط منشور الإنستغرام (اختياري)</span><input name="instagram_url" type="text" dir="ltr" inputmode="url" placeholder="https://www.instagram.com/p/..." value="${esc(d.instagram_url || '')}"></label>
           <label class="toggle"><input type="checkbox" name="spin360" ${d.spin360 ? 'checked' : ''}><span></span>فيديو ٣٦٠° (العارضة تلف، 6 رصيد مرة وحدة)</label>
           <label class="toggle"><input type="checkbox" name="published" ${d.published ? 'checked' : ''}><span></span>منشور للعملاء</label>
           <button class="btn primary wide" type="submit">حفظ</button>
@@ -1204,7 +1196,6 @@ function openEditor(d) {
       model_height: Math.min(190, Math.max(140, Number(f.get('model_height')) || 160)),
       model_weight: Math.min(130, Math.max(38, Number(f.get('model_weight')) || 44)),
       model_heel: HEELS.some((h) => h.id === f.get('model_heel')) ? f.get('model_heel') : 'black7',
-      instagram_url: igPost(f.get('instagram_url')) || null,
       published: f.get('published') === 'on',
     };
   };
