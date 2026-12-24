@@ -561,3 +561,8 @@ input[type='range']::-moz-range-track { height: 2px; background: var(--ink); }
 }
 .admin-item .prep.off{color:#9a3b2f}
 .order-note{margin:8px 0 0;font-size:13px;color:#6b6259;text-align:center}
+.desc p{margin:0 0 8px;line-height:1.75}
+.desc p:last-child{margin-bottom:0}
+.desc b{color:var(--ink,#060e16);font-weight:600}
+.desc ul{margin:0 0 8px;padding:0 18px 0 0;line-height:1.8}
+.desc li::marker{color:#b9ad9c}

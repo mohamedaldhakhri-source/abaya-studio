@@ -73,6 +73,25 @@ const safeUrl = (u) => (/^(https:|blob:)/.test(u || '') ? u : '');
 const coverOf = (d) => safeUrl(d.cover_url);
 const adminThumb = (d) => safeUrl(d.cover_url) || safeUrl((d.photos || [])[0]);
 
+// Shows the admin's description as written: paragraphs, "- " lists and **bold**. Text is escaped first, so nothing else becomes HTML.
+function fmtDesc(text) {
+  const inline = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*\*/g, '');
+  const out = [];
+  let list = null;
+  for (const raw of String(text).replace(/\r/g, '').split('\n')) {
+    const line = raw.trim();
+    const item = line.match(/^[-•*]\s+(.*)$/);
+    if (item) {
+      (list ||= []).push(`<li>${inline(item[1])}</li>`);
+      continue;
+    }
+    if (list) out.push(`<ul>${list.join('')}</ul>`), (list = null);
+    if (line) out.push(`<p>${inline(line)}</p>`);
+  }
+  if (list) out.push(`<ul>${list.join('')}</ul>`);
+  return out.join('');
+}
+
 // Instagram can't prefill a DM, so the order button copies the abaya code to paste in the message.
 document.addEventListener('click', (e) => {
   const a = e.target.closest?.('#order');
@@ -245,7 +264,7 @@ async function renderTry(id, query) {
           <div>${design.code ? `<button class="code big" id="codeBtn" title="نسخ الكود">كود: ${esc(design.code)} ⧉</button>` : ''}<h2>${esc(design.name)}</h2></div>
           ${design.price != null ? `<span class="price big">${esc(design.price)} ر.ع</span>` : ''}
         </div>
-        ${design.description ? `<p class="desc">${esc(design.description)}</p>` : ''}
+        ${design.description ? `<div class="desc">${fmtDesc(design.description)}</div>` : ''}
         <div class="spec">
           <span>القَصّة: <b>${esc(LABELS.fit[design.fit] || '')}</b></span>
           <span>الأكمام: <b>${esc(LABELS.sleeve[design.sleeve] || '')}</b></span>
