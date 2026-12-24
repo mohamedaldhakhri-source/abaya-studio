@@ -92,10 +92,15 @@ function fmtDesc(text) {
   return out.join('');
 }
 
-// Instagram can't prefill a DM, so the order button copies the abaya code to paste in the message.
+function orderMsg(d) {
+  return `مرحباً، مهتمة بـ${d.name || 'هذي العباية'}${d.code ? ` (${d.code})` : ''}${d.price != null ? ` بسعر ${d.price} ر.ع` : ''}. أبي أطلبها 🌸`;
+}
+
+// Instagram can't prefill a DM, so the order button copies a ready message (abaya name, code, price) to paste.
 document.addEventListener('click', (e) => {
   const a = e.target.closest?.('#order');
-  if (a?.dataset.code) navigator.clipboard?.writeText(a.dataset.code).catch(() => {});
+  if (!a?.dataset.msg) return;
+  navigator.clipboard?.writeText(a.dataset.msg).then(() => toast('نسخنا لك رسالة الطلب، الصقيها في المحادثة'), () => {});
 });
 
 function toast(msg) {
@@ -270,8 +275,8 @@ async function renderTry(id, query) {
           <span>الأكمام: <b>${esc(LABELS.sleeve[design.sleeve] || '')}</b></span>
           <span>الطول: <b>${esc(LABELS.length[design.length] || LABELS.length.ankle)}</b></span>
         </div>
-        <a class="btn primary wide order-btn" id="order" data-code="${esc(design.code || '')}" href="https://ig.me/m/rain.collection1" target="_blank" rel="noopener">${IG_ICON} اطلبيها عبر إنستغرام</a>
-        ${design.code ? `<p class="order-note">لما تضغطين اطلبيها ينسخ الكود <b>${esc(design.code)}</b>، الصقيه في الرسالة</p>` : ''}
+        <a class="btn primary wide order-btn" id="order" data-msg="${esc(orderMsg(design))}" href="https://ig.me/m/rain.collection1" target="_blank" rel="noopener">${IG_ICON} اطلبيها عبر إنستغرام</a>
+        <p class="order-note">تنسخ لك رسالة جاهزة باسم العباية، بس الصقيها في المحادثة وأرسليها</p>
         <div class="tabs"><button class="tab active" data-tab="body">القياسات</button><button class="tab" data-tab="look">العرض</button></div>
 
         <div class="tabpane active" data-pane="body">
